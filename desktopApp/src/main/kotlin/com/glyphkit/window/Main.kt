@@ -1,0 +1,123 @@
+package com.glyphkit.window
+
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.BarChart
+import androidx.compose.material.icons.outlined.BugReport
+import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationRail
+import androidx.compose.material3.NavigationRailItem
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.Typography
+import androidx.compose.material3.darkColorScheme
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.platform.Font
+import androidx.compose.ui.unit.DpSize
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.WindowState
+import androidx.compose.ui.window.singleWindowApplication
+import com.glyphkit.engine.insights.Dashboard
+import com.glyphkit.engine.insights.InsightSource
+import com.glyphkit.engine.insights.InspectorPage
+import com.glyphkit.engine.insights.InspectorQuery
+import com.glyphkit.engine.protocol.DEFAULT_PORT
+import com.glyphkit.observability.api.GlyphJson
+import com.glyphkit.observability.api.SpanRecord
+import com.glyphkit.observability.api.TimeRange
+import com.glyphkit.observability.diagnostics.DiagnosticBundle
+import com.glyphkit.ui.AnalyticsScreen
+import com.glyphkit.ui.DiagnosticsScreen
+import com.glyphkit.ui.InspectorScreen
+import com.glyphkit.ui.TraceScreen
+import java.awt.FileDialog
+import java.awt.Frame
+import java.awt.Toolkit
+import java.awt.datatransfer.StringSelection
+import java.io.File
+import java.net.URI
+import java.net.http.HttpClient
+import java.net.http.HttpRequest
+import java.net.http.HttpResponse
+import java.time.Duration
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+
+/** Asks the desktop agent. A null answer means it isn't running or didn't understand. */
+class Agent(private val home: File = File(System.getenv("GLYPHKIT_HOME") ?: "${System.getProperty("user.home")}/.glyphkit"), private val port: Int = System.getenv("GLYPHKIT_PORT")?.toIntOrNull() ?: DEFAULT_PORT) : InsightSource {
+    private val http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(2)).build()
+
+    private suspend fun call(path: String, body: String? = null): String? = withContext(Dispatchers.IO) {
+        try {
+            val request = HttpRequest.newBuilder(URI("http://127.0.0.1:$port/v1$path")).timeout(Duration.ofSeconds(10)).header("Authorization", "Bearer ${File(home, "token").readText().trim()}")
+            if (body != null) request.POST(HttpRequest.BodyPublishers.ofString(body))
+            http.send(request.build(), HttpResponse.BodyHandlers.ofString()).takeIf { it.statusCode() == 200 }?.body()
+        } catch (error: CancellationException) {
+            throw error
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    override suspend fun dashboard(range: TimeRange): Dashboard? = call("/dashboard?range=$range")?.let { GlyphJson.decodeFromString(it) }
+    override suspend fun page(query: InspectorQuery): InspectorPage? = call("/inspect", GlyphJson.encodeToString(query))?.let { GlyphJson.decodeFromString(it) }
+    override suspend fun trace(id: String): List<SpanRecord>? = call("/traces/${id.filter(Char::isLetterOrDigit)}")?.let { GlyphJson.decodeFromString(it) }
+    suspend fun diagnostics(): Map<String, String>? = call("/diagnostics")?.let { GlyphJson.decodeFromString(it) }
+}
+
+private val typography = Typography().run {
+    val sans = FontFamily(Font("google_sans_flex.ttf"))
+    fun TextStyle.flex() = copy(fontFamily = sans)
+    Typography(
+        displayLarge.flex(), displayMedium.flex(), displaySmall.flex(), headlineLarge.flex(), headlineMedium.flex(), headlineSmall.flex(),
+        titleLarge.flex(), titleMedium.flex(), titleSmall.flex(), bodyLarge.flex(), bodyMedium.flex(), bodySmall.flex(),
+        labelLarge.flex(), labelMedium.flex(), labelSmall.flex(),
+    )
+}
+
+enum class Place(val label: String, val icon: ImageVector) { ANALYTICS("Analytics", Icons.Outlined.BarChart), INSPECTOR("Inspector", Icons.Outlined.Search), DIAGNOSTICS("Diagnostics", Icons.Outlined.BugReport) }
+
+@Composable
+fun Window(source: InsightSource, diagnostics: suspend () -> Map<String, String>?, start: Place = Place.ANALYTICS, copy: (String) -> Unit = {}, save: (Map<String, String>) -> Unit = {}) = MaterialTheme(darkColorScheme(), typography = typography) {
+    var place by remember { mutableStateOf(start) }
+    var trace by remember { mutableStateOf<String?>(null) }
+    Surface(Modifier.fillMaxSize()) {
+        Row {
+            NavigationRail { for (it in Place.entries) NavigationRailItem(place == it, { place = it; trace = null }, { Icon(it.icon, null) }, label = { Text(it.label) }) }
+            Column(Modifier.weight(1f)) {
+                val insets = PaddingValues(24.dp)
+                val id = trace
+                when {
+                    id != null -> TraceScreen(source, id, insets) { trace = null }
+                    place == Place.ANALYTICS -> AnalyticsScreen(source, insets) { trace = it }
+                    place == Place.INSPECTOR -> InspectorScreen(source, insets, copy) { trace = it }
+                    else -> DiagnosticsScreen(diagnostics, insets, save)
+                }
+            }
+        }
+    }
+}
+
+fun main() {
+    val agent = Agent()
+    singleWindowApplication(WindowState(size = DpSize(1180.dp, 820.dp)), title = "GlyphKit") {
+        Window(agent, agent::diagnostics, copy = { Toolkit.getDefaultToolkit().systemClipboard.setContents(StringSelection(it), null) }) { files ->
+            val dialog = FileDialog(null as Frame?, "Save diagnostics", FileDialog.SAVE).apply { file = "glyphkit-diagnostics.zip"; isVisible = true }
+            dialog.file?.let { DiagnosticBundle(files).writeTo(File(dialog.directory, it)) }
+        }
+    }
+}

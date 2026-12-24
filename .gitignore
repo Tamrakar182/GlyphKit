@@ -1,0 +1,38 @@
+# Builds
+build/
+.gradle/
+.kotlin/
+*.class
+*.apk
+*.aab
+
+# This computer only
+local.properties
+.claude/settings.local.json
+.DS_Store
+Thumbs.db
+
+# Editors
+.idea/
+*.iml
+.vscode/
+.hotswan/
+*.swp
+
+# Never share: signing keys, secrets, and GlyphKit's own folder if GLYPHKIT_HOME points in here
+*.jks
+*.keystore
+*.p12
+keystore.properties
+.env
+.env.*
+.glyphkit/
+
+# Records and crashes
+*.log
+*.hprof
+hs_err_pid*
+glyphkit-diagnostics*.zip
+
+# Nothing publishes no licence for its SDK, so it is fetched, not redistributed: scripts/fetch-glyph-sdk.sh
+androidApp/libs/*.aar
