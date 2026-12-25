@@ -41,9 +41,9 @@ Tried with the real tools, on the emulator with simulated lights:
 
 ## Open
 
-- **First release:** the workflow is ready (see "Releasing" in `CONTRIBUTING.md`) but hasn't run. Until it has, `brew install` finds nothing.
-- **Phone app download:** the release workflow signs and publishes an APK once the key is set up. The APK contains Nothing's SDK, which has no stated licence, so ask Nothing whether it may be passed on.
-- **Shrunk release app:** R8 is on, with Nothing's SDK left whole (`androidApp/proguard-rules.pro`). Pairing, playing and the main screens work on the emulator. Nobody has seen it light the real phone yet.
+- **First release:** 0.1.0 came out on 2026-12-25 with the phone app and the Homebrew archive. The formula was copied into the tap by hand, so the workflow's own tap update is still untried.
+- **Phone app download:** the release has a signed APK. It contains Nothing's SDK, which has no stated licence, so ask Nothing whether it may be passed on.
+- **Shrunk release app:** R8 is on, with Nothing's SDK left whole (`androidApp/proguard-rules.pro`). Pairing, playing and the main screens work on the emulator. On 2026-12-25 a person tried it on a real Phone (2a) and reported that it works.
 - **Mac window as a DMG:** built by hand with `mac-app.yml`. Not signed or notarised by Apple. The workflow hasn't run yet.
 - **Antigravity** is written after its documentation and hasn't been tried in the app itself.
 - **Wi-Fi and Tailscale:** `glyphkit network wifi | tailscale | both` lets a paired phone connect without a cable. Wi-Fi works on the real phone (see above). Not tried yet: Tailscale, reconnecting after the phone has slept, and battery use.
