@@ -63,7 +63,13 @@ The command is then at `desktop/build/install/glyphkit/bin/glyphkit`. Add that f
 
 </details>
 
-**3. The Mac window,** if you want analytics and the inspector on the computer too. Some [releases](https://github.com/Tamrakar182/GlyphKit/releases) have a DMG for Apple silicon. It needs the desktop agent from step 2. Apple hasn't checked it, so the first time, macOS blocks it: allow it under **System Settings > Privacy & Security > Open Anyway**.
+**3. The Mac window,** if you want analytics and the inspector on the computer too. On Apple silicon:
+
+```sh
+brew install --cask tamrakar182/tap/glyphkit-app
+```
+
+Or take the DMG that some [releases](https://github.com/Tamrakar182/GlyphKit/releases) have. It needs the desktop agent from step 2. Apple hasn't checked it, so the first time, macOS blocks it: allow it under **System Settings > Privacy & Security > Open Anyway**.
 
 ## The app
 

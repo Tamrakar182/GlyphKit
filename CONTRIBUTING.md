@@ -65,4 +65,6 @@ gh secret set GLYPHKIT_KEY_PASSWORD   # the same as the keystore password, unles
 
 To sign on your own computer, put `storeFile`, `storePassword`, `keyAlias` and `keyPassword` in `keystore.properties`, which Git ignores, and build with `./gradlew --no-configuration-cache :androidApp:assembleRelease`.
 
+Once the release has its DMG, `scripts/cask.sh` writes the Mac window's cask into `build/homebrew/Casks`. Copy it into `Casks/` of the tap and push. It holds the DMG's checksum, so do it again if the DMG is ever replaced.
+
 `scripts/release.sh` builds the Homebrew files into `build/release` without publishing anything.
