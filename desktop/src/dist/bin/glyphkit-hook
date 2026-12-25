@@ -1,10 +1,18 @@
 #!/bin/sh
-# Passes one event from Claude Code or Codex to GlyphKit's desktop agent on this computer.
-# It prints nothing and always succeeds, so it can't change what the agent does.
+# Passes one event from a coding agent to GlyphKit's desktop agent on this computer.
+# It always succeeds and says nothing, so it can't change what the agent does.
 config="${GLYPHKIT_HOME:-$HOME/.glyphkit}/hook.curl"
-if [ -r "$config" ]; then
+send() {
     curl -q --silent --max-time 2 --noproxy '*' --data-binary @- --config "$config" \
         "http://127.0.0.1:${GLYPHKIT_PORT:-47600}/v1/integrations/$1" >/dev/null 2>&1
+}
+if [ "$1" = antigravity ]; then
+    # Antigravity waits for its hooks and wants JSON back. An empty object changes nothing.
+    event=$(cat)
+    echo '{}'
+    { [ -r "$config" ] && printf '%s' "$event" | send "$1"; } >/dev/null 2>&1 &
+elif [ -r "$config" ]; then
+    send "$1"
 else
     cat >/dev/null
 fi

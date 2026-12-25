@@ -82,9 +82,24 @@ class IntegrationsTest {
         assertFalse(rig.directory.walk().filter { it.isFile }.any { "hunter2" in it.readText() })
     }
 
-    @Test fun `the setup texts are valid and name every hook we read`() {
-        for (tool in Setup.names) assertNotNull(Setup.text(tool, File("/opt/glyphkit")))
-        val hooks = Json.parseToJsonElement(Setup.text("claude-code", File("/opt/glyphkit"))!!.let { it.substring(it.indexOf("\n{"), it.lastIndexOf("}") + 1) }).jsonObject["hooks"]!!.jsonObject
-        assertTrue(hooks.keys.containsAll(listOf("UserPromptSubmit", "Stop", "StopFailure", "PermissionRequest"))); assertNull(Setup.text("vim"))
+    @Test fun `Antigravity's model calls become whole turns`() {
+        fun send(event: String, second: Long, more: String = "", id: String = "c-1") = integrations.translate("antigravity", """{"hookEventName":"$event","conversationId":"$id","rootConversationId":"c-1","cwd":"","workspacePaths":["/Users/someone/secret-client"],"lastUserInput":"my hidden plan"$more}""", start.plusSeconds(second)).singleOrNull()
+        assertEquals(EventType.AGENT_SESSION_STARTED, send("SessionStart", 0)?.type)
+        val first = send("PreInvocation", 1, ""","invocationNum":0""")!!
+        assertEquals(EventType.AGENT_TURN_STARTED, first.type); assertNull(send("PreInvocation", 5, ""","invocationNum":1"""), "the same turn goes on")
+        GlyphJson.encodeToString(first).let { assertFalse("hidden" in it || "secret-client" in it, it) }; assertNotNull(first.project)
+        assertEquals(EventType.AGENT_SUBAGENT_STARTED, send("PreInvocation", 6, id = "c-2")?.type); assertNull(send("PreInvocation", 7, id = "c-2")); assertEquals(EventType.AGENT_SUBAGENT_COMPLETED, send("Stop", 8, id = "c-2")?.type)
+        assertEquals(EventType.AGENT_INPUT_REQUIRED, send("PreToolUse", 10, ""","toolCall":{"id":"t","name":"ask_question"}""")?.type); assertNull(send("PreToolUse", 10, ""","toolCall":{"id":"u","name":"run_command"}"""))
+        send("PostToolUse", 25, ""","toolCall":{"id":"t","name":"ask_question"}"""); assertEquals(listOf(15_000L), waits)
+        val end = send("Stop", 41, ""","terminationReason":"NO_TOOL_CALL"""")!!; assertEquals(EventType.AGENT_TURN_COMPLETED to 40_000L, end.type to end.durationMs)
+        send("PreInvocation", 50, ""","invocationNum":7"""); assertEquals(EventType.AGENT_TURN_INTERRUPTED, send("Stop", 51, ""","terminationReason":"USER_CANCELED"""")?.type)
+        send("PreInvocation", 60, ""","invocationNum":0"""); assertEquals("error", send("Stop", 61, ""","terminationReason":"ERROR"""")?.properties?.get("reason"))
+    }
+
+    @Test fun `Antigravity gets the empty answer it waits for at once`() {
+        val process = ProcessBuilder("sh", "src/dist/bin/glyphkit-hook", "antigravity").redirectErrorStream(true).apply { environment() += mapOf("GLYPHKIT_HOME" to rig.directory.path, "GLYPHKIT_PORT" to "${rig.port}") }.start()
+        process.outputStream.use { it.write("""{"hookEventName":"PreInvocation","conversationId":"c-9","rootConversationId":"c-9"}""".toByteArray()) }
+        assertEquals("{}\n", process.inputStream.bufferedReader().readText()); assertTrue(process.waitFor(5, TimeUnit.SECONDS)); assertEquals(0, process.exitValue())
+        runBlocking { withTimeout(5_000) { while (rig.daemon.activities.sessions().none { it.source == "antigravity" }) delay(20) } }
     }
 }

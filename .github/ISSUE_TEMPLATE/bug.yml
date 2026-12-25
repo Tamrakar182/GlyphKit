@@ -1,0 +1,35 @@
+name: Something doesn't work
+description: The lights, the app, the command or a connected tool
+labels: [bug]
+body:
+  - type: textarea
+    attributes:
+      label: 'What happened'
+      description: 'What did you do, what did you expect, and what happened instead?'
+    validations:
+      required: true
+  - type: textarea
+    attributes:
+      label: 'glyphkit doctor'
+      description: 'Paste what `glyphkit doctor` prints.'
+      render: 'text'
+    validations:
+      required: true
+  - type: textarea
+    attributes:
+      label: 'glyphkit why'
+      description: 'If the lights did the wrong thing or nothing: paste what `glyphkit why` prints. It names your projects, so read it first.'
+      render: 'text'
+  - type: input
+    attributes:
+      label: 'Phone'
+      placeholder: 'Nothing Phone (2a), Android 16'
+  - type: input
+    attributes:
+      label: 'Computer and version'
+      placeholder: 'macOS 26, glyphkit 0.1.0'
+    validations:
+      required: true
+  - type: markdown
+    attributes:
+      value: '`glyphkit diagnostics report.zip` writes everything that could help into a file. Prompts, commands and keys are left out, but read it before you attach it.'

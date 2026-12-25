@@ -42,7 +42,7 @@ class WindowTest {
             records.metrics.record(Metric.TRANSPORT_ROUND_TRIP, 5.0); records.performance.sampleMemory(); records.tracer.start("Event received").end()
         }
         // The section chips sit in one row under the title.
-        for ((i, x) in listOf(205f, 320f, 412f, 500f).withIndex()) assertTrue(colours(draw("analytics-$i", Place.ANALYTICS, listOf(Offset(x, 80f)), 1500)) > 5)
+        for ((i, x) in listOf(264f, 367f, 449f, 548f).withIndex()) assertTrue(colours(draw("analytics-$i", Place.ANALYTICS, listOf(Offset(x, 90f)), 1500)) > 5)
         assertTrue(colours(draw("inspector", Place.INSPECTOR)) > 5); assertTrue(colours(draw("diagnostics", Place.DIAGNOSTICS)) > 5)
     }
 

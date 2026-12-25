@@ -1,8 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">GlyphKit</string>
-    <color name="icon_background">#111111</color>
+    <color name="icon_background">#000000</color>
+    <color name="ground">#000000</color>
     <style name="Theme.GlyphKit" parent="android:Theme.Material.NoActionBar">
-        <item name="android:windowBackground">@color/icon_background</item>
+        <item name="android:windowBackground">@color/ground</item>
     </style>
 </resources>

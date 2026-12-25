@@ -25,7 +25,8 @@ CLI, desktop window ─HTTP──▶ (rules, library, records)                  
 
 ## From a tool to the rules
 
-- Claude Code and Codex run `bin/glyphkit-hook` for each event. It hands the event to the agent, prints nothing and always succeeds.
+- Claude Code, Codex and Antigravity run `bin/glyphkit-hook` for each event. It hands the event to the agent, prints nothing (for Antigravity the empty JSON object it waits for) and always succeeds. OpenCode loads a plugin (`desktop/src/dist/integrations`) that runs the same script.
+- `Setup` works out what has to change in a tool's settings, and the command line does it only after a yes.
 - `Integrations` turns that into an `Activity`. Only the fields it names are read, so prompts, answers, commands and file contents go no further.
 - `Activities` sees every activity once: it keeps the open sessions, measures, and asks the rules.
 - The MCP server is a thin program that passes calls to the agent, so agents see the same state as everyone else.
@@ -41,7 +42,9 @@ CLI, desktop window ─HTTP──▶ (rules, library, records)                  
 - Local programs need the token in `~/.glyphkit/token`, readable only by you. Requests from web pages are refused.
 - A message that matters is repeated until it is confirmed, up to three times, and acted on once.
 
-**Known gap:** through the cable, messages after the greeting aren't encrypted. Another app on the phone that had already taken port 47600, and could pass them on to the computer, could read or change them. It couldn't learn the secret. Over a network everything is encrypted.
+- After the greeting every message is sealed (AES-256-GCM, new keys for each connection and direction, made from the pairing secret), through the cable as well. Another app on the phone that had taken port 47600 and passed messages on could neither read, change nor repeat them. The phone insists on it, and its proof covers the wish, so it can't be taken out on the way.
+
+**Known gaps:** the greeting itself is readable through the cable: the names and versions of both sides and the computer's addresses. The agent still lets in paired phone apps from before sealing, whose messages through the cable aren't encrypted. Someone who recorded the messages and later stole the pairing secret could read them.
 
 ## Nothing's SDK
 

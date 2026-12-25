@@ -55,12 +55,14 @@ data class NetworkRoute(val port: Int, val fingerprint: String, val hosts: List<
 @Serializable
 sealed interface Message {
     // Getting to know each other. The desktop speaks first.
-    @Serializable @SerialName("challenge") data class Challenge(val nonce: String, /** For [PairingExchange]. */ val pairingKey: String? = null) : Message
+    @Serializable @SerialName("challenge") data class Challenge(val nonce: String, /** For [PairingExchange]. */ val pairingKey: String? = null, /** Knows [Seal]. */ val seals: Boolean = false) : Message
     /** [proof] is null when the phone wants to pair instead: then [pairingKey] and [pairingProof] are there. [pairingCode] is only sent by apps too old for that. */
     @Serializable @SerialName("hello") data class Hello(
         val deviceId: String, val model: String, val profileId: String, val appVersion: String,
         val nonce: String, val proof: String? = null, val pairingCode: String? = null,
         val pairingKey: String? = null, val pairingProof: String? = null,
+        /** Everything after the welcome is to go through [Seal]. The proof then covers [Seal.wish]. */
+        val sealed: Boolean = false,
     ) : Message
     /** [proof] shows the desktop knows the secret as well. [pairingProof], right after pairing, that it knows the code. */
     @Serializable @SerialName("welcome") data class Welcome(

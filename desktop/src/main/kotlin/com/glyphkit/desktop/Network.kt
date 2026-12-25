@@ -3,6 +3,7 @@ package com.glyphkit.desktop
 import com.glyphkit.engine.protocol.NetworkHost
 import com.glyphkit.engine.protocol.NetworkPath
 import com.glyphkit.engine.protocol.NetworkRoute
+import com.glyphkit.engine.protocol.Seal
 import com.glyphkit.engine.protocol.Wire
 import com.glyphkit.observability.LocalObservability
 import com.glyphkit.observability.api.ErrorCode
@@ -70,7 +71,7 @@ class NetworkListener(
         return embeddedServer(Netty, configure = {
             sslConnector(identity.keys, Identity.ALIAS, { password }, { password }) { host = "0.0.0.0"; port = this@NetworkListener.port }
         }) {
-            install(WebSockets) { maxFrameSize = Wire.MAX_BYTES.toLong() }
+            install(WebSockets) { maxFrameSize = Wire.MAX_BYTES.toLong() + Seal.EXTRA_BYTES }
             // Addresses come and go, so it listens on all of them and answers only on the chosen ones.
             intercept(ApplicationCallPipeline.Plugins) {
                 if (path(call.request.local.localAddress) == null) { call.respond(HttpStatusCode.Forbidden); finish() }

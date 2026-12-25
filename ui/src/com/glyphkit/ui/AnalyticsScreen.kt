@@ -3,9 +3,12 @@ package com.glyphkit.ui
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.staggeredgrid.LazyStaggeredGridScope
 import androidx.compose.foundation.lazy.staggeredgrid.LazyVerticalStaggeredGrid
@@ -15,6 +18,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -58,7 +62,7 @@ fun AnalyticsScreen(source: InsightSource, insets: PaddingValues, openTrace: (St
     val now = data
     val side = LayoutDirection.Ltr
     Column(Modifier.padding(start = insets.calculateLeftPadding(side), end = insets.calculateRightPadding(side), top = insets.calculateTopPadding())) {
-        Text("Analytics", style = MaterialTheme.typography.headlineMedium)
+        Heading("Analytics")
         Chips(AnalyticsSection.entries, section, { it.label }) { section = it }
         Chips(ranges.map { it.first }, range, { chosen -> ranges.first { it.first == chosen }.second }) { range = it }
         val projects = now?.activity?.let { it.builds.mapNotNull { build -> build.project } + it.turns.mapNotNull { turn -> turn.project } }.orEmpty().distinct().sorted()
@@ -83,22 +87,26 @@ fun AnalyticsScreen(source: InsightSource, insets: PaddingValues, openTrace: (St
 
 @Composable
 fun <T> Chips(options: List<T>, chosen: T, name: (T) -> String, choose: (T) -> Unit) = Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), Arrangement.spacedBy(8.dp)) {
-    for (option in options) FilterChip(option == chosen, { choose(option) }, { Text(name(option)) })
+    for (option in options) FilterChip(
+        option == chosen, { choose(option) }, { Text(name(option)) },
+        colors = FilterChipDefaults.filterChipColors(selectedContainerColor = MaterialTheme.colorScheme.primary, selectedLabelColor = MaterialTheme.colorScheme.onPrimary),
+    )
 }
 
 @Composable
-private fun Tile(label: String, value: String, detail: String? = null) = Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(MaterialTheme.colorScheme.surfaceContainerHigh)) {
+private fun Tile(label: String, value: String, detail: String? = null) = Card(Modifier.fillMaxSize(), shape = LocalRowShape.current, colors = CardDefaults.cardColors(MaterialTheme.colorScheme.surfaceContainerHigh)) {
     Column(Modifier.padding(16.dp)) {
         Text(label, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Text(value, style = MaterialTheme.typography.headlineSmall)
+        // Dots are for numbers. A name in them would be hard to read.
+        Text(value, style = if (value.length <= 9 && !value.first().isLetter()) MaterialTheme.typography.displaySmall else MaterialTheme.typography.titleLarge)
         if (detail != null) Text(detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
 /** Two tiles next to each other, so a phone's narrow column isn't one long list. */
 @Composable
-private fun Tiles(vararg tiles: Triple<String, String, String?>) = Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-    for (pair in tiles.toList().chunked(2)) Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+private fun Tiles(vararg tiles: Triple<String, String, String?>) = Group {
+    for (pair in tiles.toList().chunked(2)) Row(Modifier.height(IntrinsicSize.Max), Arrangement.spacedBy(rowGap)) {
         for ((label, value, detail) in pair) Column(Modifier.weight(1f)) { Tile(label, value, detail) }
     }
 }
@@ -117,7 +125,7 @@ private fun LazyStaggeredGridScope.overview(it: Dashboard) {
 
 @Composable
 private fun SessionsCard(it: Dashboard) = Panel("Agents right now") {
-    if (it.activity.sessions.isEmpty()) Quiet("No agent is reporting. On the computer, glyphkit setup claude-code or codex shows how to connect one.")
+    if (it.activity.sessions.isEmpty()) Quiet("No agent is reporting. Run glyphkit setup on the computer to connect one.")
     for (session in it.activity.sessions.take(10)) Line("${session.source}${session.project?.let { name -> ", $name" }.orEmpty()}",
         when (session.state) { SessionState.WORKING -> "Working"; SessionState.WAITING -> "Waiting for you"; SessionState.IDLE -> "Idle" } + " since ${clock(session.since)}" + if (session.subagents > 0) ", ${session.subagents} subagents" else "")
 }
@@ -136,7 +144,7 @@ private fun LazyStaggeredGridScope.activity(it: Dashboard, project: String?, ope
         ChartCard("When you develop", a.days.filter { it.counts.sum() > 0 }.reversed().map { it.day to "${it.counts.sum()} events" }, "Nothing has been reported yet.") { show -> ActivityHeatmap(a.days, show) }
     }
     item {
-        ChartCard("Build times", builds.reversed().map { moment(it.at) to "${length(it.seconds)}, ${if (it.succeeded) "succeeded" else "failed"}" }, "No builds in this time. glyphkit setup gradle shows how to connect Gradle.", openTrace,
+        ChartCard("Build times", builds.reversed().map { moment(it.at) to "${length(it.seconds)}, ${if (it.succeeded) "succeeded" else "failed"}" }, "No builds in this time. Run glyphkit setup gradle to connect Gradle.", openTrace,
             listOf(Hue.first to "Succeeded", Hue.critical to "Failed ✕")) { show -> BuildColumns(builds, show) }
     }
     item {

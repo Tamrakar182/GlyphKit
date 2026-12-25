@@ -1,0 +1,20 @@
+# What the phone app is made of, for its Licences screen. The build fails if a library is missing here.
+# section | name | who made it | licence | text in this folder, or nothing | Maven groups or group:name, for libraries
+|GlyphKit|Tamrakar182|MIT|glyphkit.txt|
+Fonts|Geist|The Geist Project Authors|SIL Open Font License 1.1|geist-OFL.txt|
+Fonts|Roboto Serif|The Roboto Serif Project Authors|SIL Open Font License 1.1|robotoserif-OFL.txt|
+Fonts|Doto|The Doto Project Authors|SIL Open Font License 1.1|doto-OFL.txt|
+Libraries|Glyph Developer Kit|Nothing|No licence stated||
+Libraries|AndroidX and Jetpack Compose|The Android Open Source Project|Apache License 2.0|apache-2.0.txt|androidx
+Libraries|Compose Multiplatform|JetBrains|Apache License 2.0|apache-2.0.txt|org.jetbrains.compose, org.jetbrains.androidx
+Libraries|Guava ListenableFuture|Google|Apache License 2.0|apache-2.0.txt|com.google.guava
+Libraries|JetBrains annotations|JetBrains|Apache License 2.0|apache-2.0.txt|org.jetbrains:annotations
+Libraries|JSpecify|The JSpecify Authors|Apache License 2.0|apache-2.0.txt|org.jspecify
+Libraries|Kotlin|JetBrains|Apache License 2.0|apache-2.0.txt|org.jetbrains.kotlin
+Libraries|kotlinx.coroutines|JetBrains|Apache License 2.0|kotlinx-coroutines-apache-2.0.txt|org.jetbrains.kotlinx:kotlinx-coroutines
+Libraries|kotlinx.serialization|JetBrains|Apache License 2.0|kotlinx-serialization-apache-2.0.txt|org.jetbrains.kotlinx:kotlinx-serialization
+Libraries|kotlinx-io|JetBrains|Apache License 2.0|apache-2.0.txt|org.jetbrains.kotlinx:kotlinx-io
+Libraries|Ktor|JetBrains|Apache License 2.0|apache-2.0.txt|io.ktor
+Libraries|OkHttp and Okio|Square|Apache License 2.0|apache-2.0.txt|com.squareup.okhttp3, com.squareup.okio
+Libraries|Public Suffix List, in OkHttp|Mozilla and contributors|Mozilla Public License 2.0|mpl-2.0.txt|
+Libraries|SLF4J|QOS.ch|MIT|slf4j-MIT.txt|org.slf4j

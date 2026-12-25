@@ -3,6 +3,8 @@ package com.glyphkit.desktop
 import com.glyphkit.desktop.integrations.ProjectBody
 import com.glyphkit.desktop.integrations.ProjectName
 import com.glyphkit.desktop.integrations.Setup
+import com.glyphkit.desktop.integrations.Step
+import com.glyphkit.desktop.integrations.Tool
 import com.glyphkit.desktop.mcp.DesignTools
 import com.glyphkit.desktop.mcp.DiagnosticTools
 import com.glyphkit.desktop.mcp.McpServer
@@ -47,6 +49,7 @@ import java.time.Duration
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import java.util.concurrent.TimeUnit
 import kotlin.system.exitProcess
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -57,43 +60,11 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonObject
 
-private const val HELP = """glyphkit: your development tools on your phone's lights
-
-  daemon                     Run the desktop agent (keep it running)
-  connect                    Let a phone on USB reach the desktop agent
-  network [off | wifi | tailscale | both]
-                             Let a paired phone connect without a cable
-  pair                       Show a code to type into the phone app
-  unpair                     Forget all phones
-  status                     What is connected and what is playing
-  patterns                   List the patterns
-  play <id | file.json>      Play a pattern
-  stop                       Lights off, now
-  event <type> [--source s] [--project p] [--session s] [--task t] [--seconds n]
-                             Pretend something happened, for example: event BUILD_SUCCEEDED --seconds 30
-  rules                      List the rules
-  rules restore              Put the built-in rules back as they were
-  rule <id> <on | off | delete>
-  rule <id> [--play pattern] [--min seconds] [--max seconds] [--pause seconds] [--source s] [--project p]
-                             Change a rule. The word any lifts a condition
-  why                        Explain the last decisions
-  traces                     List recent traces
-  trace <id | last>          Show one trace step by step
-  events [--failures]        List recent events
-  sessions                   Which agents are working, waiting or idle
-  project [name]             Show or choose the name of the project in this folder
-  setup <claude-code | codex | gradle>
-                             Show what to add so that tool reports to GlyphKit
-  diagnostics [file.zip]     List what a bug report would contain, or write it to a file
-  mcp                        Serve the tools to an agent (its MCP settings run this)
-  mcp clients                What each agent may do
-  mcp allow <agent> <PERMISSION>
-  mcp deny <agent> <PERMISSION>
-  simulate                   Run a simulated phone on this computer
-"""
-
 /** A message for the person at the terminal, not a crash. */
-private class Stop(message: String) : Exception(message)
+private open class Stop(message: String) : Exception(message)
+private class NotRunning : Stop("The desktop agent isn't running. Start it with glyphkit start.")
+
+private const val APP_HELP = "https://github.com/Tamrakar182/GlyphKit#install-the-phone-app"
 
 fun main(arguments: Array<String>) {
     val port = System.getenv("GLYPHKIT_PORT")?.toIntOrNull() ?: DEFAULT_PORT
@@ -109,7 +80,15 @@ fun main(arguments: Array<String>) {
 private class Cli(private val home: Home, private val port: Int) {
     fun run(arguments: List<String>) {
         val rest = arguments.drop(1)
+        // Asking a command for help must never run it.
+        if (rest.firstOrNull() in setOf("--help", "-h")) return print(Commands.help(arguments.first()) ?: throw Stop(unknown(arguments.first())))
         when (arguments.firstOrNull()) {
+            "setup" -> setup(rest)
+            "doctor" -> doctor()
+            "start" -> start()
+            "quit" -> quit()
+            "completions" -> print(Commands.completions(rest.firstOrNull().orEmpty()) ?: throw Stop("Name one of: bash, zsh, fish"))
+            "version", "--version", "-v" -> println("glyphkit $VERSION")
             "daemon" -> daemon()
             "connect" -> connect()
             "network" -> network(rest.firstOrNull())
@@ -134,12 +113,13 @@ private class Cli(private val home: Home, private val port: Int) {
             "sessions" -> sessions()
             "diagnostics" -> diagnostics(rest.firstOrNull())
             "project" -> println("This folder counts as project \"${post<ProjectName>("/project", GlyphJson.encodeToString(ProjectBody(File("").absolutePath, rest.joinToString(" ").ifBlank { null }))).name}\".")
-            "setup" -> print(Setup.text(rest.firstOrNull().orEmpty()) ?: throw Stop("Name one of: ${Setup.names.joinToString()}"))
             "mcp" -> mcp(rest)
-            null, "help", "--help", "-h" -> print(HELP)
-            else -> throw Stop("Unknown command \"${arguments.first()}\". Run glyphkit help.")
+            null, "help", "--help", "-h" -> print(rest.firstOrNull()?.let { Commands.help(it) ?: throw Stop(unknown(it)) } ?: Commands.help(::bold))
+            else -> throw Stop(unknown(arguments.first()))
         }
     }
+
+    private fun unknown(name: String) = "There is no command \"$name\"." + (Commands.closest(name)?.let { " Did you mean $it?" } ?: " Run glyphkit help.")
 
     private fun daemon() {
         val daemon = try {
@@ -151,11 +131,172 @@ private class Cli(private val home: Home, private val port: Int) {
         Runtime.getRuntime().addShutdownHook(Thread { daemon.close() })
         println("The desktop agent is listening on 127.0.0.1:$port. Press Ctrl+C to stop it.")
         if (home.devices.isEmpty()) println("No phone is paired yet. Run glyphkit pair in another window.")
-        while (true) {
+        while (!daemon.quitting.await(10, TimeUnit.SECONDS)) {
             // Replugging the cable loses the route, so it is set up again while no phone is there.
             if (System.getenv("GLYPHKIT_NO_ADB") == null && Adb.available && home.devices.isNotEmpty() && daemon.phones.connection == null) Adb.connect(port)
-            Thread.sleep(10_000)
         }
+        // The answer to the request that asked for this still has to go out.
+        Thread.sleep(200)
+    }
+
+    private fun running(): DaemonStatus? = try { status0() } catch (_: NotRunning) { null }
+
+    /** Homebrew installed this copy and looks after the usual desktop agent, also after a restart of the computer. */
+    private val homebrew = System.getenv("GLYPHKIT_INSTALL") != null && System.getenv("GLYPHKIT_HOME") == null && System.getenv("GLYPHKIT_PORT") == null
+
+    private fun start() {
+        running()?.let { return println("The desktop agent is already running, since ${time(it.startedAt)}.") }
+        val log = File(home.directory, "daemon.log")
+        if (homebrew) {
+            Setup.output(listOf("brew", "services", "restart", "glyphkit")) ?: throw Stop("Homebrew couldn't start it. Run brew services restart glyphkit to see why, or glyphkit daemon to run it in this window.")
+        } else {
+            // Ctrl+C or closing this window later must not reach it.
+            ProcessBuilder("sh", "-c", "trap '' INT HUP; exec \"\$0\" daemon", "${Setup.installedAt}/bin/glyphkit").redirectInput(File("/dev/null")).redirectOutput(log).redirectErrorStream(true).start()
+        }
+        repeat(75) {
+            Thread.sleep(200)
+            if (running() != null) return println("The desktop agent is running${if (homebrew) ", and starts by itself when you log in" else ""}. Stop it with glyphkit quit.")
+        }
+        throw Stop("The desktop agent didn't start. Run glyphkit daemon to see why.")
+    }
+
+    private fun quit() {
+        if (running() == null) return println("The desktop agent isn't running.")
+        post<JsonObject>("/quit")
+        repeat(50) { if (running() == null) return println("The desktop agent has stopped."); Thread.sleep(100) }
+        throw Stop("The desktop agent is still stopping. Check with glyphkit status.")
+    }
+
+    // Setting up
+
+    private val terminal: Boolean by lazy {
+        val console = System.console() ?: return@lazy false
+        // Since Java 22 there is a console without a terminal too, and it can say so.
+        runCatching { console.javaClass.getMethod("isTerminal").apply { isAccessible = true }.invoke(console) as Boolean }.getOrDefault(true)
+    }
+    private fun bold(text: String) = if (terminal && System.getenv("NO_COLOR") == null) "\u001b[1m$text\u001b[0m" else text
+
+    private fun agree(question: String): Boolean {
+        print("$question [Y/n] ")
+        System.out.flush()
+        return (readlnOrNull() ?: throw Stop("")).trim().lowercase() in setOf("", "y", "yes")
+    }
+
+    private fun setup(rest: List<String>) {
+        val options = rest.filter { it.startsWith("-") }.toSet()
+        (options - setOf("--yes", "-y", "--print", "--remove")).firstOrNull()?.let { throw Stop("Unknown option $it. Run glyphkit help setup.") }
+        val name = rest.firstOrNull { !it.startsWith("-") }
+        if (name == null) {
+            if (options.isNotEmpty()) throw Stop("Name a tool: ${Tool.entries.joinToString { it.id }}")
+            return guide()
+        }
+        val tool = Tool.entries.firstOrNull { it.id == name } ?: throw Stop("Name one of: ${Tool.entries.joinToString { it.id }}")
+        val remove = "--remove" in options
+        val setup = Setup.here()
+        val steps = if (remove) setup.disconnect(tool) else setup.connect(tool)
+        if (steps.isEmpty()) return println("${tool.label} is ${if (remove) "not connected" else "already connected"}.")
+        show(setup, steps, details = "--print" in options)
+        if ("--print" in options) return
+        if (options.none { it == "--yes" || it == "-y" }) {
+            if (!terminal) throw Stop("Nothing was changed. Add --yes to do this, or --print to see every detail.")
+            if (!agree("Do this?")) return println("Nothing was changed.")
+        }
+        carryOut(setup, tool, steps, remove)
+    }
+
+    private fun show(setup: Setup, steps: List<Step>, details: Boolean) {
+        for (step in steps) {
+            println("  - ${step.what}")
+            when (step) {
+                is Step.Edit -> { println("    ${step.file}${if (setup.keepsCopy(step)) ", keeping a copy as ${setup.copyOf(step.file).name}" else ""}"); if (details) println((step.after ?: "(deleted)").trimEnd().prependIndent("      ")) }
+                is Step.Run -> println("    ${Setup.shown(step.command)}")
+                is Step.ByHand -> println(step.text.prependIndent("      "))
+            }
+        }
+    }
+
+    private fun carryOut(setup: Setup, tool: Tool, steps: List<Step>, remove: Boolean = false) {
+        for (step in steps) try { setup.apply(step) } catch (error: IllegalStateException) { throw Stop(error.message.orEmpty()) } catch (error: IOException) { throw Stop("Couldn't change a file: ${error.message}") }
+        if (steps.any { it is Step.ByHand }) println("${tool.label}: done, except for what is marked to do by hand.")
+        else println(if (remove) "${tool.label} is disconnected." else "${tool.label} is connected. ${setup.afterwards(tool)}")
+    }
+
+    /** Everything from nothing to a pattern on the phone. Run again, it only asks about what is left. */
+    private fun guide() {
+        if (!terminal) throw Stop("glyphkit setup asks questions, so run it in a terminal. To connect one tool without questions: glyphkit setup <${Tool.entries.joinToString(" | ") { it.id }}> --yes")
+        println(bold("1. The desktop agent"))
+        start()
+
+        println("\n${bold("2. Your phone")}")
+        if (status0().phone != null) println("It's connected.")
+        else if (status0().pairedPhones > 0) println("It's paired, but not connected now. Open GlyphKit on it.")
+        else if (!Adb.available) println("The first connection goes through USB and needs adb${if (homebrew) ": brew install --cask android-platform-tools" else ""}. Install it, then run glyphkit setup again.")
+        else {
+            while (Adb.phones().isEmpty()) if (!agree("Turn on USB debugging, plug the phone in and accept the question on its screen. Ready?")) break
+            when {
+                Adb.phones().isEmpty() -> println("Skipped. Run glyphkit setup again when you have the phone.")
+                Adb.phones().none(Adb::hasApp) -> println("GlyphKit isn't on the phone yet. Install the app, then run glyphkit setup again: $APP_HELP")
+                else -> try { pair() } catch (stop: Stop) { println(stop.message) }
+            }
+        }
+        if (status0().phone != null && get<NetworkStatus>("/network").paths.isEmpty() && agree("Let the phone connect over Wi-Fi too, so you can unplug it? The connection is encrypted.")) {
+            try { network("wifi") } catch (stop: Stop) { println(stop.message) }
+        }
+
+        println("\n${bold("3. Your tools")}")
+        val setup = Setup.here()
+        val found = Tool.entries.filter(setup::installed)
+        if (found.isEmpty()) println("None of these are on this computer: ${Tool.entries.joinToString { it.label }}.")
+        for (tool in found) {
+            val steps = setup.connect(tool)
+            if (steps.isEmpty()) { println("${tool.label} is connected."); continue }
+            println("${tool.label}:")
+            show(setup, steps, details = false)
+            if (agree("Do this?")) try { carryOut(setup, tool, steps) } catch (stop: Stop) { println(stop.message) }
+        }
+
+        println("\n${bold("4. Try it")}")
+        if (waitForPhone() == null) return println("Once the phone is connected: glyphkit play midnight-comet")
+        if (agree("Play a pattern on the phone now?")) try {
+            play("midnight-comet")
+            println("Look at the back of the phone. If it stays dark, open \"Test the lights\" in the app. glyphkit stop ends it.")
+        } catch (stop: Stop) { println(stop.message) }
+    }
+
+    /** Changing the network makes the phone connect again, which takes a moment. */
+    private fun waitForPhone(): PhoneStatus? {
+        repeat(10) { status0().let { status -> status.phone?.let { return it }; if (status.pairedPhones == 0) return null }; Thread.sleep(500) }
+        return null
+    }
+
+    private fun doctor() {
+        var problems = 0
+        fun good(text: String) = println("  ok   $text")
+        fun note(text: String) = println("  --   $text")
+        fun bad(text: String, fix: String) { problems++; println("  !!   $text\n       $fix") }
+        val status = running()
+        if (status == null) bad("The desktop agent isn't running", "Run glyphkit start") else {
+            if (status.version == VERSION) good("The desktop agent is running") else bad("The desktop agent is version ${status.version}, this is $VERSION", "Run glyphkit quit, then glyphkit start")
+            val phone = status.phone
+            when {
+                phone != null -> good("${phone.model} is connected${phone.path?.let { " over $it" }.orEmpty()}")
+                status.pairedPhones == 0 -> bad("No phone is paired", "Run glyphkit setup")
+                else -> bad("The phone isn't connected", "Open GlyphKit on it. Plug it in if you never ran glyphkit network wifi")
+            }
+            status.hardware?.lastError?.let { bad("The lights reported $it", "Open \"Test the lights\" in the app") }
+            if (status.scheduler?.quietNow == true) note("Quiet hours are on, so nothing plays by itself")
+            get<NetworkStatus>("/network").problem?.let { bad(it, "Run glyphkit network to see the addresses") }
+        }
+        if (Adb.available) good("adb is there for connecting over USB") else note("adb isn't installed. Only a USB connection needs it")
+        val setup = Setup.here()
+        for (tool in Tool.entries) when {
+            !setup.installed(tool) -> note("${tool.label} isn't on this computer")
+            setup.connect(tool).isEmpty() -> good("${tool.label} is connected")
+            setup.disconnect(tool).isEmpty() -> note("${tool.label} isn't connected. To connect it: glyphkit setup ${tool.id}")
+            else -> bad("${tool.label} is connected to another copy of GlyphKit, or not completely", "Run glyphkit setup ${tool.id}")
+        }
+        if (problems > 0) throw Stop("\n$problems ${if (problems == 1) "thing needs" else "things need"} attention.")
+        println("\nEverything is in order.")
     }
 
     private fun connect() {
@@ -282,7 +423,7 @@ private class Cli(private val home: Home, private val port: Int) {
 
     private fun sessions() {
         val sessions = get<List<LiveSession>>("/sessions")
-        if (sessions.isEmpty()) println("No agent has reported anything since the desktop agent started. glyphkit setup shows how to connect one.")
+        if (sessions.isEmpty()) println("No agent has reported anything since the desktop agent started. Connect one with glyphkit setup.")
         for (it in sessions) println("${it.source.padEnd(12)} ${it.state.toString().lowercase().padEnd(8)} since ${time(it.since)}  ${it.project ?: "-"}${if (it.subagents > 0) ", ${it.subagents} subagents" else ""}")
     }
 
@@ -371,7 +512,7 @@ private class Cli(private val home: Home, private val port: Int) {
         val response = try {
             http.send(request.build(), HttpResponse.BodyHandlers.ofString())
         } catch (_: IOException) {
-            throw Stop("The desktop agent isn't running. Start it with glyphkit daemon.")
+            throw NotRunning()
         }
         if (response.statusCode() == 200) return response.body()
         val failure = runCatching { GlyphJson.decodeFromString<Failure>(response.body()) }.getOrNull() ?: throw Stop("The desktop agent answered with ${response.statusCode()}.")

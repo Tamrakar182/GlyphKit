@@ -10,6 +10,8 @@ This file is for any coding agent. `CLAUDE.md` holds the same commands and rules
 scripts/fetch-glyph-sdk.sh                       # once: Nothing's SDK, which isn't in the repository
 ./gradlew test                                   # every test
 ./gradlew :desktop:test --tests '*RulesTest'     # one class
+scripts/install-phone.sh                         # build and install the phone app
+scripts/release.sh                               # the Homebrew archive and formula, in build/release
 ./gradlew :desktop:installDist                   # desktop/build/install/glyphkit/bin/glyphkit
 ./gradlew :androidApp:assembleDebug :androidApp:lintDebug
 ./gradlew :desktopApp:run                        # analytics and inspector window
@@ -36,7 +38,8 @@ scripts/fetch-glyph-sdk.sh                       # once: Nothing's SDK, which is
 - Don't subtract times from different devices.
 - `core/*` runs on Android as well: Java 17 bytecode, no desktop-only classes.
 - Integrations read named fields only. Never store or log a whole hook event.
-- Hooks and the Gradle plugin must never fail, slow or print into the tool they run in.
+- Change another tool's settings only through `Setup`: it shows the steps, asks and keeps a copy.
+- Hooks, the OpenCode plugin and the Gradle plugin must never fail, slow or print into the tool they run in.
 - `ui/src` is compiled into both apps: nothing Android-only or desktop-only in it.
 - Don't commit `androidApp/libs/*.aar`; it has no licence.
 
@@ -53,7 +56,7 @@ Use a temporary folder and another port, so the person's agent, phone and record
 ```
 export GLYPHKIT_HOME=$(mktemp -d) GLYPHKIT_PORT=47700 GLYPHKIT_NO_ADB=1
 G=desktop/build/install/glyphkit/bin/glyphkit
-$G daemon &
+$G start                                         # and $G quit when done
 $G simulate &                                    # a phone without the phone
 $G play midnight-comet
 ```

@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Text
@@ -36,26 +37,28 @@ import com.glyphkit.ui.DiagnosticsScreen
 import com.glyphkit.ui.InspectorScreen
 import com.glyphkit.ui.TraceScreen
 
-/** Two tabs, and full screens on top of them. Each screen is a short text, so it survives rotation and process death. */
+/** Three tabs, and full screens on top of them. Each screen is a short text, so it survives rotation and process death. */
 @Composable
-fun AppScreens(app: GlyphApplication, insets: PaddingValues, hardwareTest: @Composable (PaddingValues) -> Unit) {
+fun AppScreens(app: GlyphApplication, insets: PaddingValues, hardwareTest: @Composable (PaddingValues, back: () -> Unit) -> Unit) {
     var tab by rememberSaveable { mutableStateOf(0) }
-    // "", "test", "rules", "inspector", "diagnostics", "trace:<id>", "pattern:<id>" or "studio:<id>".
+    // "", "test", "rules", "inspector", "diagnostics", "licences", "licence:<name>", "trace:<id>", "pattern:<id>" or "studio:<id>".
     var open by rememberSaveable { mutableStateOf("") }
     val id = open.substringAfter(':', "")
     var traceFrom by rememberSaveable { mutableStateOf("") }
     fun openTrace(trace: String) { traceFrom = open; open = "trace:$trace" }
-    fun back() { open = if (open.startsWith("studio:")) "pattern:$id" else if (open.startsWith("trace:")) traceFrom else "" }
+    fun back() { open = if (open.startsWith("studio:")) "pattern:$id" else if (open.startsWith("trace:")) traceFrom else if (open.startsWith("licence:")) "licences" else "" }
     BackHandler(open.isNotEmpty() || tab != 0) { if (open.isNotEmpty()) back() else tab = 0 }
     val connection by app.client.state.collectAsState()
     val insights = if (connection is ConnectionState.Connected) app.client.insights else app.ownInsights
     val clipboard = LocalContext.current.getSystemService(ClipboardManager::class.java)
     val saver = rememberDiagnosticsSaver()
     when {
-        open == "test" -> hardwareTest(insets)
+        open == "test" -> hardwareTest(insets, ::back)
         open == "rules" -> RulesScreen(app, insets, ::back)
-        open == "inspector" -> InspectorScreen(insights, insets, { clipboard.setPrimaryClip(ClipData.newPlainText("GlyphKit", it)) }, ::openTrace)
-        open == "diagnostics" -> DiagnosticsScreen(app::diagnostics, insets, saver)
+        open == "inspector" -> InspectorScreen(insights, insets, { clipboard.setPrimaryClip(ClipData.newPlainText("GlyphKit", it)) }, ::openTrace, ::back)
+        open == "diagnostics" -> DiagnosticsScreen(app::diagnostics, insets, saver, ::back)
+        open == "licences" -> LicencesScreen(insets, ::back) { open = "licence:$it" }
+        open.startsWith("licence:") -> LicenceScreen(id, insets, ::back)
         open.startsWith("trace:") -> TraceScreen(insights, id, insets, ::back)
         open.startsWith("studio:") -> StudioScreen(app, id, insets, ::back)
         open.startsWith("pattern:") -> PatternScreen(app, id, insets, ::back) { open = "studio:$id" }
@@ -66,11 +69,11 @@ fun AppScreens(app: GlyphApplication, insets: PaddingValues, hardwareTest: @Comp
             }
             val library by app.client.library.collectAsState()
             val waiting = library.items.count { it.status == ItemStatus.SUGGESTED }
-            NavigationBar {
+            NavigationBar(containerColor = MaterialTheme.colorScheme.background) {
                 NavigationBarItem(tab == 0, { tab = 0 }, { Icon(painterResource(R.drawable.ic_home), null) }, label = { Text("Home") })
                 NavigationBarItem(
                     tab == 1, { tab = 1 },
-                    { BadgedBox({ if (waiting > 0) Badge { Text("$waiting") } }) { Icon(painterResource(R.drawable.ic_patterns), null) } }, label = { Text("Patterns") },
+                    { BadgedBox({ if (waiting > 0) Badge { Text("$waiting") } }) { Icon(painterResource(R.drawable.ic_glyph), null) } }, label = { Text("Patterns") },
                 )
                 NavigationBarItem(tab == 2, { tab = 2 }, { Icon(painterResource(R.drawable.ic_analytics), null) }, label = { Text("Analytics") })
             }

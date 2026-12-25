@@ -23,6 +23,8 @@ object Adb {
 
     fun phones(): List<String> = run("devices").orEmpty().lines().drop(1).mapNotNull { line -> line.split('\t').takeIf { it.getOrNull(1) == "device" }?.first() }
 
+    fun hasApp(phone: String) = run("-s", phone, "shell", "pm", "path", "com.glyphkit.android")?.contains("package:") == true
+
     /** Returns the phones that can now reach [port]. */
     fun connect(port: Int): List<String> = phones().filter { run("-s", it, "reverse", "tcp:$port", "tcp:$port") != null }
 }

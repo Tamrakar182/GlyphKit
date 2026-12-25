@@ -24,6 +24,7 @@ import com.glyphkit.engine.playback.Origin
 import com.glyphkit.engine.protocol.DEFAULT_PORT
 import com.glyphkit.engine.protocol.NetworkPath
 import com.glyphkit.engine.protocol.PROTOCOL_VERSION
+import com.glyphkit.engine.protocol.Seal
 import com.glyphkit.engine.protocol.Wire
 import com.glyphkit.engine.protocol.linkName
 import com.glyphkit.engine.rules.Activity
@@ -69,6 +70,7 @@ import java.io.File
 import java.security.MessageDigest
 import java.time.Instant
 import java.util.Timer
+import java.util.concurrent.CountDownLatch
 import kotlin.concurrent.schedule
 import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.SerializationException
@@ -89,6 +91,9 @@ class Daemon(private val home: Home, private val port: Int = DEFAULT_PORT, netwo
     private val integrations = Integrations(projects, activities::resumed)
     private val queries = Queries(observability)
     private val startedAt = Instant.now()
+
+    /** Open once `glyphkit quit` asked for it. Whoever started the daemon closes it. */
+    val quitting = CountDownLatch(1)
     val toolbox = Toolbox(
         DesignTools(library, player, { home.rules }, observability).tools + DiagnosticTools(observability, phones, player, library, { home.devices.size }, automation::recent, startedAt).tools,
         observability,
@@ -105,7 +110,7 @@ class Daemon(private val home: Home, private val port: Int = DEFAULT_PORT, netwo
         observability.crashes.install()
         observability.crashes.reportRecovery()
         server = embeddedServer(CIO, port = port, host = "127.0.0.1") {
-            install(WebSockets) { maxFrameSize = Wire.MAX_BYTES.toLong() }
+            install(WebSockets) { maxFrameSize = Wire.MAX_BYTES.toLong() + Seal.EXTRA_BYTES }
             intercept(ApplicationCallPipeline.Plugins) {
                 val refusal = refusal(call)
                 if (refusal != null) { call.fail(HttpStatusCode.Forbidden, ErrorCode.TRANSPORT_AUTH_FAILED, refusal); finish() }
@@ -144,6 +149,7 @@ class Daemon(private val home: Home, private val port: Int = DEFAULT_PORT, netwo
                             respond(networkStatus())
                         }
                     }
+                    post("/quit") { call.safely { respond(JsonObject(emptyMap())); quitting.countDown() } }
                     post("/pair") { call.safely { respond(PairingCode(phones.openPairing())) } }
                     post("/unpair") { call.safely { home.forgetDevices(); phones.connection?.close?.invoke(); respond(JsonObject(emptyMap())) } }
                 }

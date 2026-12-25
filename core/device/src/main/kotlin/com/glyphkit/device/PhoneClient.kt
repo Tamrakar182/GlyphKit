@@ -20,6 +20,7 @@ import com.glyphkit.engine.protocol.NetworkRoute
 import com.glyphkit.engine.protocol.PairingCodes
 import com.glyphkit.engine.protocol.PairingExchange
 import com.glyphkit.engine.protocol.Proof
+import com.glyphkit.engine.protocol.Seal
 import com.glyphkit.engine.protocol.Wire
 import com.glyphkit.engine.protocol.linkName
 import com.glyphkit.engine.rules.Rule
@@ -41,6 +42,7 @@ import io.ktor.client.plugins.websocket.DefaultClientWebSocketSession
 import io.ktor.client.plugins.websocket.WebSockets
 import io.ktor.client.plugins.websocket.webSocket
 import io.ktor.websocket.Frame
+import io.ktor.websocket.readBytes
 import io.ktor.websocket.readText
 import java.net.Proxy
 import java.security.MessageDigest
@@ -223,8 +225,9 @@ class PhoneClient(
         for (way in ways(code)) {
             val problem = try {
                 var refused: ErrorCode? = null
+                var seal: Seal? = null
                 way.http.webSocket(way.url) {
-                    refused = greet(code)
+                    refused = greet(code) { seal = it }
                     if (refused == null) {
                         connected = true
                         lastHost = way.host?.host
@@ -232,7 +235,7 @@ class PhoneClient(
                             observability.analytics.track(if (attempt == 1) EventType.CONNECTION_ESTABLISHED else EventType.CONNECTION_RESTORED, properties = mapOf("attempt" to attempt, "path" to linkName(way.host?.path)))
                             if (attempt > 1) observability.metrics.count(Metric.TRANSPORT_RECONNECTS)
                             _state.value = ConnectionState.Connected(store.pairing!!.desktopName, way.host?.path)
-                            serve()
+                            refused = serve(seal!!)
                         }
                     }
                 }
@@ -258,16 +261,18 @@ class PhoneClient(
         (Wire.decode(text) as? Decoded.Ok)?.envelope?.body
     }
 
-    private suspend fun DefaultClientWebSocketSession.greet(code: String?): ErrorCode? {
+    private suspend fun DefaultClientWebSocketSession.greet(code: String?, sealed: (Seal) -> Unit): ErrorCode? {
         val challenge = next() as? Message.Challenge ?: return ErrorCode.PROTOCOL_VERSION_MISMATCH
         val known = store.pairing
+        // Never without: someone in between could have taken the offer out.
+        if (code == null && !challenge.seals) return ErrorCode.PROTOCOL_VERSION_MISMATCH
         val nonce = Ids.secret()
-        val proof = if (code == null && known != null) Proof.of(known.secret, Proof.Side.PHONE, challenge.nonce) else null
+        val proof = if (code == null && known != null) Proof.of(known.secret, Proof.Side.PHONE, Seal.wish(challenge.nonce)) else null
         val exchange = if (code == null) null else PairingExchange()
         val meeting = exchange?.let { PairingExchange.Meeting(store.deviceId, challenge.nonce, nonce, challenge.pairingKey ?: return ErrorCode.PROTOCOL_VERSION_MISMATCH, it.key) }
         // Takes a moment by design, which the screen shouldn't notice.
         val codeProof = meeting?.let { withContext(Dispatchers.Default) { PairingExchange.CodeProof(PairingCodes.clean(code!!), it) } }
-        val hello = Message.Hello(store.deviceId, model, engine.device.id, appVersion, nonce, proof, pairingKey = exchange?.key, pairingProof = codeProof?.of(Proof.Side.PHONE))
+        val hello = Message.Hello(store.deviceId, model, engine.device.id, appVersion, nonce, proof, pairingKey = exchange?.key, pairingProof = codeProof?.of(Proof.Side.PHONE), sealed = code == null)
         send(Frame.Text(Wire.encode(Envelope(body = hello))))
         return when (val answer = next()) {
             is Message.Refused -> answer.errorCode
@@ -283,6 +288,7 @@ class PhoneClient(
                     val route = answer.network?.takeIf { Proof.matches(secret, Proof.Side.NETWORK, it.sealed(nonce), answer.networkProof) }
                     val now = known!!.copy(desktopName = answer.desktopName, network = route)
                     if (now != known) store.pairing = now
+                    sealed(Seal(secret, Proof.Side.PHONE, challenge.nonce, nonce))
                 }
                 null
             }
@@ -290,18 +296,21 @@ class PhoneClient(
         }
     }
 
-    private suspend fun DefaultClientWebSocketSession.serve() = coroutineScope {
-        val link = Link(observability, this, { outgoing.send(Frame.Text(it)) }) { act(it) }
+    /** Until the connection ends. Returns the problem when a message wasn't the computer's. */
+    private suspend fun DefaultClientWebSocketSession.serve(seal: Seal): ErrorCode? = coroutineScope {
+        val link = Link(observability, this, { text -> seal.send(text) { outgoing.send(Frame.Binary(true, it)) } }) { act(it) }
         this@PhoneClient.link = link
         val senders = launch {
             launch { reports.collect { link.send(Message.Report(it)) } }
             launch { sendTelemetry(link) }
         }
         try {
-            for (frame in incoming) if (frame is Frame.Text) {
-                val envelope = (link.receive(frame.readText()) as? Decoded.Ok)?.envelope
+            for (frame in incoming) {
+                val text = (frame as? Frame.Binary)?.let { seal.open(it.readBytes()) } ?: return@coroutineScope link.unsealed()
+                val envelope = (link.receive(text) as? Decoded.Ok)?.envelope
                 if (envelope?.body is Message.GetState) link.send(Message.State(engine.state(), engine.hardware.value))
             }
+            null
         } finally {
             this@PhoneClient.link = null
             senders.cancel()

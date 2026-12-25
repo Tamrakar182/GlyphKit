@@ -17,6 +17,7 @@ import com.glyphkit.engine.protocol.NetworkRoute
 import com.glyphkit.engine.protocol.PairingCodes
 import com.glyphkit.engine.protocol.PairingExchange
 import com.glyphkit.engine.protocol.Proof
+import com.glyphkit.engine.protocol.Seal
 import com.glyphkit.engine.protocol.Wire
 import com.glyphkit.engine.protocol.linkName
 import com.glyphkit.engine.rules.Dispatcher
@@ -33,6 +34,7 @@ import io.ktor.server.websocket.DefaultWebSocketServerSession
 import io.ktor.websocket.CloseReason
 import io.ktor.websocket.Frame
 import io.ktor.websocket.close
+import io.ktor.websocket.readBytes
 import io.ktor.websocket.readText
 import java.time.Instant
 import kotlinx.coroutines.CompletableDeferred
@@ -91,7 +93,7 @@ class Phones(private val home: Home, private val library: Library, private val o
     suspend fun accept(socket: DefaultWebSocketServerSession, path: NetworkPath? = null) = with(socket) {
         val nonce = Ids.secret()
         val exchange = PairingExchange()
-        send(Frame.Text(Wire.encode(Envelope(body = Message.Challenge(nonce, exchange.key)))))
+        send(Frame.Text(Wire.encode(Envelope(body = Message.Challenge(nonce, exchange.key, seals = true)))))
         val first = withTimeoutOrNull(5_000) { (incoming.receive() as? Frame.Text)?.readText()?.let(Wire::decode) }
         if (first is Decoded.Rejected) return@with refuse(first.errorCode)
         val hello = (first as? Decoded.Ok)?.envelope?.body as? Message.Hello ?: return@with refuse(ErrorCode.PROTOCOL_MALFORMED)
@@ -111,11 +113,12 @@ class Phones(private val home: Home, private val library: Library, private val o
             return@with
         }
         val secret = home.devices.firstOrNull { it.id == hello.deviceId }?.secret
-        if (secret == null || !Proof.matches(secret, Proof.Side.PHONE, nonce, hello.proof)) return@with refuse(ErrorCode.TRANSPORT_AUTH_FAILED)
+        if (secret == null || !Proof.matches(secret, Proof.Side.PHONE, if (hello.sealed) Seal.wish(nonce) else nonce, hello.proof)) return@with refuse(ErrorCode.TRANSPORT_AUTH_FAILED)
         val network = route()
         val networkProof = network?.let { Proof.of(secret, Proof.Side.NETWORK, it.sealed(hello.nonce)) }
         send(Frame.Text(Wire.encode(Envelope(body = Message.Welcome(computerName, Proof.of(secret, Proof.Side.DESKTOP, hello.nonce), network = network, networkProof = networkProof)))))
-        serve(hello, path)
+        // Apps from before sealing still get in. A newer one's proof fails if the wish was taken out on the way.
+        serve(hello, path, if (hello.sealed) Seal(secret, Proof.Side.DESKTOP, nonce, hello.nonce) else null)
     }
 
     private suspend fun DefaultWebSocketServerSession.refuse(error: ErrorCode) {
@@ -124,8 +127,8 @@ class Phones(private val home: Home, private val library: Library, private val o
         close(CloseReason(CloseReason.Codes.VIOLATED_POLICY, error.name))
     }
 
-    private suspend fun DefaultWebSocketServerSession.serve(hello: Message.Hello, path: NetworkPath?) = coroutineScope {
-        val link = Link(observability, this, { outgoing.send(Frame.Text(it)) }) { act(it) }
+    private suspend fun DefaultWebSocketServerSession.serve(hello: Message.Hello, path: NetworkPath?, seal: Seal?) = coroutineScope {
+        val link = Link(observability, this, { text -> if (seal == null) outgoing.send(Frame.Text(text)) else seal.send(text) { outgoing.send(Frame.Binary(true, it)) } }) { act(it) }
         val mine = Connection(hello, link, Instant.now(), path) { close(CloseReason(CloseReason.Codes.GOING_AWAY, "Replaced or settings changed")) }
         val before = synchronized(this@Phones) { connection.also { connection = mine } }
         before?.close?.invoke()
@@ -145,8 +148,10 @@ class Phones(private val home: Home, private val library: Library, private val o
         }
         val sync = launch { library.version.collect { sendLibrary(link) } }
         try {
-            for (frame in incoming) if (frame is Frame.Text) {
-                val body = (link.receive(frame.readText()) as? Decoded.Ok)?.envelope?.body
+            for (frame in incoming) {
+                val text = if (seal == null) (frame as? Frame.Text)?.readText() ?: continue else (frame as? Frame.Binary)?.let { seal.open(it.readBytes()) }
+                if (text == null) { close(CloseReason(CloseReason.Codes.VIOLATED_POLICY, link.unsealed().name)); break }
+                val body = (link.receive(text) as? Decoded.Ok)?.envelope?.body
                 // Beside the loop, because building an answer may itself ask the phone something.
                 if (body is Message.GetInsight) launch { answer(link, body) }
             }

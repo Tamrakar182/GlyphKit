@@ -3,6 +3,7 @@ package com.glyphkit.android
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.AlertDialog
@@ -12,11 +13,13 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.glyphkit.engine.library.ItemStatus
 import com.glyphkit.engine.library.RuleAction
@@ -27,6 +30,8 @@ import com.glyphkit.engine.rules.reportsDuration
 import com.glyphkit.glyphscript.BuiltInPatterns
 import com.glyphkit.observability.api.ErrorCode
 import com.glyphkit.observability.api.EventType
+import com.glyphkit.ui.Group
+import com.glyphkit.ui.Heading
 import kotlinx.coroutines.launch
 
 /** Events in a person's words. The registry's name does for the rest. */
@@ -58,36 +63,32 @@ fun RulesScreen(app: GlyphApplication, insets: PaddingValues, back: () -> Unit) 
 
     LazyColumn(contentPadding = insets, verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item {
-            Text("Rules", style = MaterialTheme.typography.headlineMedium)
-            Text("What plays when. If several fit, the most important one wins, then the most specific.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Heading("Rules", back, "What plays when. If several fit, the most important one wins, then the most specific.")
         }
         problem?.let { item { Text(it, color = MaterialTheme.colorScheme.error) } }
         if (library.rules.isEmpty()) item { Text("There are no rules here. Connect your computer to see them, or bring back the built-in ones.") }
-        items(library.rules, key = { it.id }) { rule ->
+        if (library.rules.isNotEmpty()) item { Group { for (rule in library.rules) key(rule.id) {
             fun change(change: (RuleSettings) -> RuleSettings) = act(RuleAction.Change(rule.id, change(rule.settings)))
-            Section(rule.name) {
-                Toggle(rule.events.map(::eventLabel).reduceOrNull { all, next -> "$all, or ${next.replaceFirstChar(Char::lowercase)}" }.orEmpty(), rule.enabled) { on -> change { it.copy(enabled = on) } }
-                Text(summary(rule, patternName(rule.patternId)), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                if (editing != rule.id) TextButton({ editing = rule.id }) { Text("Change") } else {
+            Section {
+                val whenever = rule.events.map(::eventLabel).reduceOrNull { all, next -> "$all, or ${next.replaceFirstChar(Char::lowercase)}" }.orEmpty()
+                Toggle(rule.name, rule.enabled, "$whenever. ${summary(rule, patternName(rule.patternId))}") { on -> change { it.copy(enabled = on) } }
+                if (editing != rule.id) TextButton({ editing = rule.id }, Modifier.offset(x = (-12).dp)) { Text("Change") } else {
                     Choice("Plays", patterns.map { it.first }, rule.patternId, ::patternName) { id -> change { it.copy(patternId = id) } }
-                    Choice("From", (listOf(null, "claude-code", "codex", "gradle") + rule.source).distinct(), rule.source, ::sourceName) { source -> change { it.copy(source = source) } }
+                    Choice("From", (listOf(null, "claude-code", "codex", "opencode", "antigravity", "gradle") + rule.source).distinct(), rule.source, ::sourceName) { source -> change { it.copy(source = source) } }
                     if (rule.events.any(::reportsDuration) || rule.minDurationMs != null) {
                         Choice("Only if it took at least", (listOf(null, 5_000L, 10_000L, 30_000L, 60_000L, 300_000L) + rule.minDurationMs).distinct(), rule.minDurationMs, ::span) { ms -> change { it.copy(minDurationMs = ms) } }
                     }
                     Choice("Pause before it plays again", (listOf(0L, 5_000L, 30_000L, 60_000L, 300_000L) + rule.cooldownMs).distinct(), rule.cooldownMs, ::span) { ms -> change { it.copy(cooldownMs = ms) } }
                     if (rule.project != null) TextButton({ change { it.copy(project = null) } }) { Text("Use for every project") }
-                    Row {
+                    Row(Modifier.offset(x = (-12).dp)) {
                         TextButton({ asking = RuleAction.Delete(rule.id) }) { Text("Delete") }
                         TextButton({ editing = "" }) { Text("Done") }
                     }
                 }
             }
-        }
+        } } }
         item {
-            Row {
-                TextButton({ asking = RuleAction.Restore() }) { Text("Bring back built-in rules") }
-                TextButton(back) { Text("Back") }
-            }
+            TextButton({ asking = RuleAction.Restore() }) { Text("Bring back built-in rules") }
         }
     }
     asking?.let { action ->

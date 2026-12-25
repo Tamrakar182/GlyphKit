@@ -1,44 +1,53 @@
 package com.glyphkit.android
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.GridItemSpan
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.glyphkit.device.PhoneLibrary
 import com.glyphkit.engine.library.ItemStatus
@@ -50,15 +59,22 @@ import com.glyphkit.glyphscript.Refinement
 import com.glyphkit.glyphscript.Refiner
 import com.glyphkit.observability.api.ErrorCode
 import com.glyphkit.observability.api.EventType
+import com.glyphkit.ui.Chips
+import com.glyphkit.ui.Group
+import com.glyphkit.ui.Heading
+import com.glyphkit.ui.Measure
+import com.glyphkit.ui.NothingSlider
 import com.glyphkit.ui.PatternPreview
+import com.glyphkit.ui.Quiet
 import kotlin.math.roundToInt
 import kotlinx.coroutines.launch
 
 fun authorName(author: String) = when (author) {
     "claude-code" -> "Claude Code"
     "codex", "codex-cli", "codex-mcp-client" -> "Codex"
+    "opencode" -> "OpenCode"
     "user" -> "You"
-    else -> author
+    else -> if (author.startsWith("antigravity")) "Antigravity" else author
 }
 
 /** Events a person can choose for a pattern, in their words. */
@@ -67,48 +83,73 @@ val assignable = listOf(
     EventType.BUILD_SUCCEEDED to "A build succeeds", EventType.BUILD_FAILED to "A build fails", EventType.TEST_FAILED to "Tests fail",
 )
 
+private enum class Shelf(val label: String) { BUILT_IN("Built in"), SAVED("Saved"), SUGGESTED("From agents") }
+
+/** A pattern as the gallery shows it. */
+private class Exhibit(val id: String, val script: GlyphScript, val note: String?)
+
+/** One phone at a time, to swipe through. */
 @Composable
 fun PatternsScreen(app: GlyphApplication, insets: PaddingValues, open: (String) -> Unit) {
     val library by app.client.library.collectAsState()
-    val suggested = library.items.filter { it.status == ItemStatus.SUGGESTED }.groupBy { it.batch ?: it.id }.values
-    val saved = library.items.filter { it.status == ItemStatus.SAVED }.sortedByDescending { it.favourite }
-    LazyVerticalGrid(GridCells.Adaptive(150.dp), contentPadding = insets, horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        fun heading(text: String, detail: String? = null) = item(span = { GridItemSpan(maxLineSpan) }) {
-            Column(Modifier.padding(top = 8.dp)) {
-                Text(text, style = MaterialTheme.typography.titleLarge)
-                if (detail != null) Text(detail, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    val suggested = library.items.filter { it.status == ItemStatus.SUGGESTED }
+    // Something new to choose from comes first.
+    var shelf by rememberSaveable { mutableStateOf(if (suggested.isNotEmpty()) Shelf.SUGGESTED else Shelf.BUILT_IN) }
+    val shown = when (shelf) {
+        Shelf.BUILT_IN -> BuiltInPatterns.all.map { Exhibit(it.id!!, it, used(it.id!!, library)) }
+        Shelf.SAVED -> library.items.filter { it.status == ItemStatus.SAVED }.sortedByDescending { it.favourite }.map { Exhibit(it.id, it.script, note(it, library)) }
+        Shelf.SUGGESTED -> suggested.groupBy { it.batch ?: it.id }.values.flatten().map { item ->
+            Exhibit(item.id, item.script, listOfNotNull("By ${authorName(item.author)}", item.revisions.first().note.takeIf { it != "Suggested" && it.isNotEmpty() }, note(item, library)).joinToString(" · "))
+        }
+    }
+    val side = LayoutDirection.Ltr
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        // Everything but the phones needs about this much. On a low screen the page scrolls instead.
+        val phone = (maxHeight - insets.calculateTopPadding() - 330.dp).coerceIn(240.dp, 520.dp)
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(top = insets.calculateTopPadding(), bottom = insets.calculateBottomPadding()), Arrangement.spacedBy(8.dp)) {
+            Column(Modifier.padding(start = insets.calculateLeftPadding(side), end = insets.calculateRightPadding(side))) {
+                Heading("Patterns")
+                Chips(Shelf.entries, shelf, { if (it == Shelf.SUGGESTED && suggested.isNotEmpty()) "${it.label} (${suggested.size})" else it.label }) { shelf = it }
             }
+            if (shown.isEmpty()) Box(Modifier.fillMaxWidth().padding(32.dp), Alignment.Center) {
+                Quiet(if (shelf == Shelf.SAVED) "Nothing saved yet. Keep an agent's pattern or change a built-in one, and it stays here." else "Ask an agent for an animation, for example: “Make three calm comets for my phone.” They appear here for you to choose from.")
+            } else key(shelf) { Gallery(app, shown, phone, open) }
         }
-        item(span = { GridItemSpan(maxLineSpan) }) { Text("Patterns", style = MaterialTheme.typography.headlineMedium) }
-        heading("Agent creations", if (suggested.isEmpty()) "Ask an agent for an animation, for example: “Make three calm comets for my phone.” They appear here for you to choose from." else null)
-        for (batch in suggested) {
-            val first = batch.first()
-            item(span = { GridItemSpan(maxLineSpan) }) { Text("${authorName(first.author)} made ${batch.size} ${if (batch.size == 1) "animation" else "animations"}. ${first.revisions.first().note.takeIf { it != "Suggested" }.orEmpty()}") }
-            items(batch, key = { it.id }) { PatternCard(app, it.script, note(it, library)) { open(it.id) } }
-        }
-        if (saved.isNotEmpty()) {
-            heading("Saved")
-            items(saved, key = { it.id }) { PatternCard(app, it.script, note(it, library)) { open(it.id) } }
-        }
-        heading("Built in")
-        items(BuiltInPatterns.all, key = { "built-in-${it.id}" }) { PatternCard(app, it, used(it.id!!, library)) { open(it.id!!) } }
     }
 }
+
+@Composable
+private fun Gallery(app: GlyphApplication, shown: List<Exhibit>, height: Dp, open: (String) -> Unit) {
+    val pager = rememberPagerState { shown.size }
+    var problem by remember(pager.currentPage) { mutableStateOf<String?>(null) }
+    val current = shown[pager.currentPage.coerceIn(shown.indices)]
+    val device = app.engine.device
+    val width = height * (device.width / device.height)
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        HorizontalPager(pager, Modifier.padding(vertical = 12.dp), contentPadding = PaddingValues(horizontal = ((maxWidth - width) / 2).coerceAtLeast(0.dp)), pageSpacing = width * 0.32f, key = { shown[it].id }) { page ->
+            PatternPreview(
+                shown[page].script, device, Modifier.height(height).clip(RoundedCornerShape(32.dp)).clickable(onClickLabel = "Open ${shown[page].script.name}") { open(shown[page].id) },
+                lightsOnly = false, playing = page == pager.currentPage,
+            )
+        }
+    }
+    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp), Arrangement.spacedBy(6.dp), Alignment.CenterHorizontally) {
+        Text(current.script.name, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(problem ?: current.note ?: "%.1f s".format(current.script.durationMs / 1000.0), style = MaterialTheme.typography.bodyMedium, color = if (problem != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
+        Text("${pager.currentPage + 1}/${shown.size}", style = MaterialTheme.typography.displaySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Row(Modifier.fillMaxWidth().padding(top = 8.dp), Arrangement.spacedBy(8.dp)) {
+            Button({ problem = tryProblem(app, current.script) }, Modifier.weight(1f).height(48.dp)) { Text("Try on the lights") }
+            OutlinedButton({ open(current.id) }, Modifier.height(48.dp)) { Text("Open") }
+        }
+    }
+}
+
+/** Plays [script] on the lights. Says why when it can't. */
+private fun tryProblem(app: GlyphApplication, script: GlyphScript): String? = app.tryOut(script).let { answer -> answer.message ?: answer.suppressed?.let { "The lights are switched off on the Home tab." } }
 
 private fun used(id: String, library: PhoneLibrary) = if (library.rules.any { it.patternId == id && it.enabled }) "In use" else null
 private fun note(item: LibraryItem, library: PhoneLibrary) =
     listOfNotNull(if (item.favourite) "Favourite" else null, used(item.id, library), if (item.feedback.any { !it.answered }) "Change requested" else null, if (item.current > 1) "Version ${item.current}" else null).joinToString(" · ").ifEmpty { null }
-
-@Composable
-private fun PatternCard(app: GlyphApplication, script: GlyphScript, note: String?, open: () -> Unit) {
-    Card(open, colors = CardDefaults.cardColors(MaterialTheme.colorScheme.surfaceContainerHigh)) {
-        Column(Modifier.padding(12.dp), Arrangement.spacedBy(4.dp)) {
-            PatternPreview(script, app.engine.device, Modifier.fillMaxWidth())
-            Text(script.name, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(note ?: "%.1f s".format(script.durationMs / 1000.0), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
-        }
-    }
-}
 
 fun problemText(error: ErrorCode) = when (error) {
     ErrorCode.TRANSPORT_LOST, ErrorCode.TRANSPORT_ACK_TIMEOUT -> "Your computer isn't connected, so this can't be saved now."
@@ -127,7 +168,7 @@ fun PatternScreen(app: GlyphApplication, id: String, insets: PaddingValues, back
     var problem by remember { mutableStateOf<String?>(null) }
     var asking by remember { mutableStateOf<String?>(null) }
     if (saved == null) {
-        Column(Modifier.padding(insets)) { Text("This pattern isn't here any more."); TextButton(back) { Text("Back") } }
+        Column(Modifier.padding(insets)) { Heading("Pattern", back, "This pattern isn't here any more.") }
         return
     }
     fun act(action: LibraryAction, then: () -> Unit = {}) { scope.launch { problem = app.client.act(action)?.let(::problemText); if (problem == null) then() } }
@@ -139,13 +180,12 @@ fun PatternScreen(app: GlyphApplication, id: String, insets: PaddingValues, back
 
     LazyColumn(contentPadding = insets, verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item {
-            Text(saved.name, style = MaterialTheme.typography.headlineMedium)
-            Text(listOfNotNull(saved.description.ifEmpty { null }, item?.let { "By ${authorName(it.author)}" } ?: "Built in").joinToString(". "), color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Heading(saved.name, back, listOfNotNull(saved.description.trimEnd('.').ifEmpty { null }, item?.let { "By ${authorName(it.author)}" } ?: "Built in").joinToString(". "))
         }
         item { Row(Modifier.fillMaxWidth(), Arrangement.Center) { PatternPreview(script, app.engine.device, Modifier.height(340.dp), lightsOnly = false) } }
         item {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button({ problem = app.tryOut(script).let { answer -> answer.message ?: answer.suppressed?.let { "The lights are switched off on the Home tab." } } }, Modifier.weight(1f)) { Text("Try on the lights") }
+                Button({ problem = tryProblem(app, script) }, Modifier.weight(1f)) { Text("Try on the lights") }
                 OutlinedButton({ app.engine.stopAll() }) { Text("Stop") }
             }
         }
@@ -156,28 +196,24 @@ fun PatternScreen(app: GlyphApplication, id: String, insets: PaddingValues, back
                 OutlinedButton({ act(LibraryAction.Reject(id), back) }) { Text("Reject") }
             }
         }
-        item {
+        item { Group {
             Section("Adjust") {
-                Text("Brightness: ${(brightness * 100).roundToInt()}%")
-                Slider(brightness, { brightness = it }, valueRange = 0.05f..1f)
-                Text("Speed: %.1f×".format(pace))
-                Slider(pace, { pace = it }, valueRange = 0.5f..2f)
+                Measure("Brightness", "${(brightness * 100).roundToInt()}%")
+                NothingSlider(brightness, { brightness = it }, 0.05f..1f)
+                Measure("Speed", "%.1f×".format(pace))
+                NothingSlider(pace, { pace = it }, 0.5f..2f)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     FilledTonalButton({ act(LibraryAction.Edit(id, script, "Brightness and speed")) }, enabled = script != saved) { Text(if (item == null) "Save as a copy" else "Save") }
                     TextButton(openStudio) { Text("Open in Studio") }
                 }
             }
-        }
-        item {
             Section("Play it when") {
                 for (rule in library.rules.filter { it.patternId == id && it.enabled }) Text("Now: ${rule.name}", style = MaterialTheme.typography.bodyMedium)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     for ((event, label) in assignable) AssistChip({ act(LibraryAction.Assign(id, event)) }, { Text(label) })
                 }
             }
-        }
-        if (item != null && item.author != "user") item {
-            Section("Ask ${authorName(item.author)} for a change") {
+            if (item != null && item.author != "user") Section("Ask ${authorName(item.author)} for a change") {
                 Text("It sees this the next time you talk to it.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     for (change in Refinement.entries) AssistChip({ act(LibraryAction.Ask(id, change)) }, { Text(change.label) })
@@ -185,15 +221,13 @@ fun PatternScreen(app: GlyphApplication, id: String, insets: PaddingValues, back
                 }
                 for (wish in item.feedback.filter { !it.answered }) Text("Asked: ${listOfNotNull(wish.change?.label, wish.text).joinToString(", ")}", style = MaterialTheme.typography.bodySmall)
             }
-        }
-        if (item != null && item.revisions.size > 1) item {
-            Section("Versions") {
+            if (item != null && item.revisions.size > 1) Section("Versions") {
                 for (revision in item.revisions.asReversed()) Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
                     Text("${revision.number}. ${revision.note} (${authorName(revision.author)})", Modifier.weight(1f))
                     if (revision.number != item.current) TextButton({ act(LibraryAction.Restore(id, revision.number)) }) { Text("Restore") }
                 }
             }
-        }
+        } }
         item {
             FlowRow {
                 TextButton({ act(LibraryAction.Duplicate(id), back) }) { Text("Duplicate") }
@@ -202,7 +236,6 @@ fun PatternScreen(app: GlyphApplication, id: String, insets: PaddingValues, back
                     TextButton({ act(LibraryAction.Favourite(id, !item.favourite)) }) { Text(if (item.favourite) "Remove from favourites" else "Favourite") }
                     TextButton({ asking = "delete" }) { Text("Delete") }
                 }
-                TextButton(back) { Text("Back") }
             }
         }
     }

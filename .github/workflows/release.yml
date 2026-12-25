@@ -1,0 +1,48 @@
+# Push a tag such as v0.1.0 to release that version. See "Releasing" in CONTRIBUTING.md.
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: 21
+      # Nothing that another run could have changed goes into a release.
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+        with:
+          cache-disabled: true
+      - name: Build and test
+        run: scripts/release.sh
+      - name: Check that the tag names this version
+        run: test -f "build/release/glyphkit-${GITHUB_REF_NAME#v}.tar.gz"
+      - name: Make the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" build/release/glyphkit-*.tar.gz build/release/glyphkit.rb --repo "$GITHUB_REPOSITORY" --verify-tag --title "GlyphKit ${GITHUB_REF_NAME#v}" --generate-notes
+      - name: Update the Homebrew tap
+        env:
+          GH_TOKEN: ${{ secrets.TAP_TOKEN }}
+          TAP: ${{ github.repository_owner }}/homebrew-tap
+        run: |
+          if [ -z "$GH_TOKEN" ]; then
+            echo "::warning::TAP_TOKEN isn't set, so the tap wasn't updated. Copy glyphkit.rb from the release into Formula/ of $TAP."
+            exit 0
+          fi
+          file="repos/$TAP/contents/Formula/glyphkit.rb"
+          old=$(gh api "$file" --jq .sha 2>/dev/null) || old=
+          gh api --method PUT "$file" --silent -f message="glyphkit ${GITHUB_REF_NAME#v}" -f content="$(base64 -w0 build/release/glyphkit.rb)" ${old:+-f sha="$old"}

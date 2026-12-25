@@ -1,6 +1,6 @@
 # Animations made by agents
 
-Connect the agent once (`glyphkit setup claude-code` or `codex`), then ask:
+Connect the agent once (`glyphkit setup`), then ask:
 
 > Create three Knight Rider-style animations for my Nothing Phone (2a), with different speeds and fading tails.
 

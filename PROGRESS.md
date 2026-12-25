@@ -18,6 +18,10 @@ Checked on an Android 17 emulator with the real agent and simulated lights: pair
 
 **Phase 5, insight:** analytics and inspector in the phone app and a desktop window, crash reports, diagnostic bundles.
 
+**Sealed messages:** everything after the greeting is encrypted, through the cable too. Tested on the computer and the emulator, not yet on the real phone.
+
+**Look:** both apps share one theme after Nothing's own apps (`ui/src/com/glyphkit/ui/Nothing.kt`), with open typefaces close to Nothing's (`licenses/`). Seen on the emulator only.
+
 Tried with the real tools, on the emulator with simulated lights:
 
 - Claude Code made three animations from one sentence and suggested them to the phone (workflow A).
@@ -33,12 +37,16 @@ Tried with the real tools, on the emulator with simulated lights:
 - With the cable out and `adb` seeing no phone, a pattern sent over Wi-Fi was seen on the lights. Android 17's local network permission was granted in the app.
 - The person ran the checks under "Test the lights" and reported that the lights work. The answers to each check weren't written down here, so whether 4000 is the highest level still rests on what they saw.
 
+**Installing:** `glyphkit setup`, `doctor`, `start` and `quit`, a Homebrew formula (`packaging/glyphkit.rb`) and `scripts/release.sh`. OpenCode 1.19.6 and 2.6.7 were tried for real, with a made-up model. The formula was installed from a local tap.
+
 ## Open
 
+- **First release:** the workflow is ready (see "Releasing" in `CONTRIBUTING.md`) but hasn't run. Until it has, `brew install` finds nothing.
+- **Phone app download:** there is none, because the app contains Nothing's SDK, which has no stated licence.
+- **Antigravity** is written after its documentation and hasn't been tried in the app itself.
 - **Wi-Fi and Tailscale:** `glyphkit network wifi | tailscale | both` lets a paired phone connect without a cable. Wi-Fi works on the real phone (see above). Not tried yet: Tailscale, reconnecting after the phone has slept, and battery use.
 - **On the real phone:** the Patterns, Studio, Analytics and Inspector screens have only been seen on the emulator.
 - **Codex hooks** haven't run live. They must be trusted with `/hooks` first. Codex's MCP connection has been tried.
 - **Android Studio:** builds are told apart from the terminal, but this was not tried from the real program.
 - **Rules** can be changed on the phone and with `glyphkit rule`, and **pairing** no longer sends its code or secret. Both are tested on the computer only, not yet on the real phone.
-- **The cable link** isn't encrypted after the greeting. An app on the phone that had taken port 47600 first could read or change messages.
 - **Agents name themselves** over MCP, so permissions guard against surprises, not hostile programs.

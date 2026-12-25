@@ -1,11 +1,13 @@
 # Connecting your tools
 
-GlyphKit never edits another tool's settings. `glyphkit setup <tool>` prints what to add, with the right paths for your copy.
+`glyphkit setup <tool>` shows what it would add to the tool's settings, asks, and then does it. It leaves everything else in the file alone and keeps a copy next to it, named `.before-glyphkit`. A file it can't rewrite safely, for example one with comments, stays as it is, and you get the text to add yourself. `--yes` skips the question, `--print` only shows, `--remove` takes it out again.
 
 | Tool | Command | What it reports |
 |---|---|---|
 | Claude Code | `glyphkit setup claude-code` | Sessions, turns, interruptions, failures, approvals, subagents |
 | Codex | `glyphkit setup codex` | The same. Codex skips new hooks until you review them with `/hooks` |
+| OpenCode | `glyphkit setup opencode` | The same, through a small plugin in `~/.config/opencode/plugins`. For OpenCode 1.18.29 or newer, and 2 |
+| Antigravity | `glyphkit setup antigravity` | Sessions, turns, interruptions, failures, questions, subagents. It has no hook for waiting on an approval, so that doesn't show |
 | Gradle and Android Studio | `glyphkit setup gradle` | Builds, their length, tests, installs and the kind of failure. Needs Gradle 8.1 or newer. Reading a project ("sync") isn't reported |
 | Anything else | `glyphkit event BUILD_SUCCEEDED --seconds 30 --source make` | Whatever you tell it |
 

@@ -1,0 +1,12 @@
+# Changelog
+
+## 0.1.0, not released yet
+
+The first version.
+
+- Shows on the lights of a Nothing Phone (2a) when an agent works, needs you or finishes, and how builds and tests went.
+- Connects Claude Code, Codex, OpenCode, Antigravity and Gradle, including Android Studio. Anything else can use `glyphkit event`.
+- A phone app with rules, 14 patterns, an editor, analytics and an inspector, and the last two in a desktop window as well.
+- An MCP server, so agents can make animations and explain what the lights did.
+- An encrypted connection over USB, Wi-Fi or Tailscale.
+- `glyphkit setup`, `glyphkit doctor` and a Homebrew formula.

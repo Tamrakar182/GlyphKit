@@ -25,7 +25,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -43,6 +42,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.glyphkit.device.ConnectionState
+import com.glyphkit.ui.Group
+import com.glyphkit.ui.Heading
+import com.glyphkit.ui.LocalRowShape
 import com.glyphkit.ui.PhonePreview
 
 class MainActivity : ComponentActivity() {
@@ -65,7 +67,7 @@ class MainActivity : ComponentActivity() {
                     LaunchedEffect(connection is ConnectionState.NotPaired) {
                         if (connection is ConnectionState.NotPaired) GlyphService.stop(this@MainActivity) else GlyphService.start(this@MainActivity)
                     }
-                    AppScreens(app, insets) { HardwareTestScreen(app, it, ::start) }
+                    AppScreens(app, insets) { inner, back -> HardwareTestScreen(app, inner, back, ::start) }
                 }
             }
         }
@@ -78,7 +80,7 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-private fun HardwareTestScreen(app: GlyphApplication, insets: PaddingValues, start: (HardwareCheck) -> Unit) {
+private fun HardwareTestScreen(app: GlyphApplication, insets: PaddingValues, back: () -> Unit, start: (HardwareCheck) -> Unit) {
     val state by app.hardwareTest.state.collectAsState()
     val frame = app.engine.frame.collectAsState()
     val hardware by app.engine.hardware.collectAsState()
@@ -87,18 +89,12 @@ private fun HardwareTestScreen(app: GlyphApplication, insets: PaddingValues, sta
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         item {
-            Text("Hardware test", style = MaterialTheme.typography.headlineMedium)
-            Text(
-                if (app.profile != null) app.profile.label else "${Build.MODEL} has no lights GlyphKit knows, so this only shows the picture.",
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            Heading("Test the lights", back, app.profile?.label ?: "${Build.MODEL} has no lights GlyphKit knows, so this only shows the picture.")
         }
         item {
             Box(Modifier.fillMaxWidth(), Alignment.Center) { PhonePreview(app.engine.device, { frame.value }, Modifier.height(300.dp)) }
         }
-        items(HardwareCheck.entries) { check ->
-            CheckCard(check, state, { start(check) }, { app.hardwareTest.stop() }) { app.hardwareTest.answer(check, it) }
-        }
+        item { Group { for (check in HardwareCheck.entries) CheckCard(check, state, { start(check) }, { app.hardwareTest.stop() }) { app.hardwareTest.answer(check, it) } } }
         item {
             val submit = remember(state.running) { app.hardwareTest.averageSubmitMs() }
             Text(
@@ -118,7 +114,7 @@ private fun HardwareTestScreen(app: GlyphApplication, insets: PaddingValues, sta
 private fun CheckCard(check: HardwareCheck, state: HardwareTestState, start: () -> Unit, stop: () -> Unit, answer: (Verdict) -> Unit) {
     val result = state.results[check]
     val running = state.running == check
-    Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(MaterialTheme.colorScheme.surfaceContainerHigh)) {
+    Card(Modifier.fillMaxWidth(), shape = LocalRowShape.current, colors = CardDefaults.cardColors(MaterialTheme.colorScheme.surfaceContainerHigh)) {
         Column(Modifier.padding(16.dp), Arrangement.spacedBy(8.dp)) {
             Text(check.title, style = MaterialTheme.typography.titleMedium)
             Text(check.instruction, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)

@@ -8,16 +8,15 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -37,6 +36,10 @@ import com.glyphkit.glyphscript.GlyphScript
 import com.glyphkit.glyphscript.GlyphScripts
 import com.glyphkit.glyphscript.Track
 import com.glyphkit.observability.api.GlyphJson
+import com.glyphkit.ui.Group
+import com.glyphkit.ui.Heading
+import com.glyphkit.ui.Measure
+import com.glyphkit.ui.NothingSlider
 import com.glyphkit.ui.PatternPreview
 import kotlin.math.roundToInt
 import kotlinx.coroutines.launch
@@ -47,7 +50,7 @@ private fun words(name: String) = name.lowercase().replace('_', ' ').replaceFirs
 @Composable
 fun StudioScreen(app: GlyphApplication, id: String, insets: PaddingValues, back: () -> Unit) {
     val original = remember { app.client.library.value.items.firstOrNull { it.id == id }?.script ?: BuiltInPatterns.byId[id] }
-    if (original == null) return Column(Modifier.padding(insets)) { TextButton(back) { Text("Back") } }
+    if (original == null) return Column(Modifier.padding(insets)) { Heading("Studio", back, "This pattern isn't here any more.") }
     // As text, so unsaved work survives rotation and process death.
     var text by rememberSaveable { mutableStateOf(GlyphJson.encodeToString(original)) }
     var earlier by remember { mutableStateOf(listOf<String>()) }
@@ -59,6 +62,7 @@ fun StudioScreen(app: GlyphApplication, id: String, insets: PaddingValues, back:
     fun change(index: Int, track: Track) = change(script.copy(tracks = script.tracks.toMutableList().also { it[index] = track }))
 
     Column(Modifier.padding(start = 16.dp, end = 16.dp, top = insets.calculateTopPadding())) {
+        Heading("Studio", back)
         Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
             PatternPreview(script, app.engine.device, Modifier.height(150.dp))
             Column {
@@ -69,7 +73,7 @@ fun StudioScreen(app: GlyphApplication, id: String, insets: PaddingValues, back:
         LazyColumn(contentPadding = PaddingValues(top = 12.dp, bottom = insets.calculateBottomPadding()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             for (problem in problems.take(3)) item { Text(problem.message, color = MaterialTheme.colorScheme.error) }
             failure?.let { item { Text(it, color = MaterialTheme.colorScheme.error) } }
-            item {
+            item { Group {
                 Section("Pattern") {
                     OutlinedTextField(script.name, { change(script.copy(name = it.take(60))) }, Modifier.fillMaxWidth(), label = { Text("Name") }, singleLine = true)
                     Amount("Length", script.durationMs / 1000f, 0.5f..10f, "%.1f s") { change(script.copy(durationMs = (it * 10).roundToInt() * 100)) }
@@ -77,14 +81,14 @@ fun StudioScreen(app: GlyphApplication, id: String, insets: PaddingValues, back:
                     Toggle("Repeat until stopped", script.repeatCount == 0) { change(script.copy(repeatCount = if (it) 0 else 1)) }
                     if (script.repeatCount > 0) Amount("Plays", script.repeatCount.toFloat(), 1f..10f, "%.0f") { change(script.copy(repeatCount = it.roundToInt())) }
                 }
-            }
-            itemsIndexed(script.tracks) { index, track ->
+                for ((index, track) in script.tracks.withIndex()) key(index) {
                 Section(if (track.children.isEmpty()) "Track ${index + 1}" else "Group of ${track.children.size} tracks") {
                     if (track.children.isEmpty()) TrackEditor(track, script) { change(index, it) }
                     else Text("Groups are played as they are. Ask an agent to change what is inside.", color = MaterialTheme.colorScheme.onSurfaceVariant)
                     if (script.tracks.size > 1) TextButton({ change(script.copy(tracks = script.tracks.filterIndexed { i, _ -> i != index })) }) { Text("Remove") }
                 }
             }
+            } }
             item {
                 Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp)) {
                     OutlinedButton({ change(script.copy(tracks = script.tracks + Track("ARC", Effect.WAVE))) }) { Text("Add a track") }
@@ -92,7 +96,6 @@ fun StudioScreen(app: GlyphApplication, id: String, insets: PaddingValues, back:
                         { scope.launch { failure = app.client.act(LibraryAction.Edit(id, script, "Edited in Studio"))?.let(::problemText); if (failure == null) back() } },
                         enabled = problems.isEmpty() && script != original,
                     ) { Text(if (id in BuiltInPatterns.byId) "Save as a copy" else "Save") }
-                    TextButton(back) { Text("Close") }
                 }
             }
         }
@@ -125,6 +128,6 @@ private fun TrackEditor(track: Track, script: GlyphScript, change: (Track) -> Un
 @Composable
 private fun Amount(label: String, value: Float, range: ClosedFloatingPointRange<Float>, format: String, done: (Float) -> Unit) {
     var now by remember(value) { mutableStateOf(value) }
-    Text("$label: ${format.format(now)}")
-    Slider(now.coerceIn(range), { now = it }, valueRange = range, onValueChangeFinished = { done(now) })
+    Measure(label, format.format(now))
+    NothingSlider(now.coerceIn(range), { now = it }, range) { done(now) }
 }

@@ -55,17 +55,17 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import kotlin.math.roundToInt
 
-/** Checked for colour-blind readers on a dark surface. A colour always belongs to the same thing. */
+/** Greys that differ in lightness, so colour-blind readers can tell them apart, and red only for trouble. A colour always belongs to the same thing. */
 object Hue {
-    val first = Color(0xFF338CED)
-    val second = Color(0xFFE76624)
-    val third = Color(0xFF00A888)
-    val good = Color(0xFF0AAC23)
-    val warning = Color(0xFFFBB315)
-    val critical = Color(0xFFDC3C3D)
+    val first = Color(0xFFF2F2F2)
+    val second = Color(0xFF8C8C8C)
+    val third = Color(0xFFC9A227)
+    val good = Color(0xFFF2F2F2)
+    val warning = Color(0xFFFFC700)
+    val critical = Color(0xFFE5333B)
     val grid = Color(0x26FFFFFF)
     /** From nearly nothing to a lot. */
-    val amount = listOf(0xFF0E3D7E, 0xFF1757AC, 0xFF2370CD, 0xFF338CED, 0xFF6AABF1, 0xFFB6D5F8).map(::Color)
+    val amount = listOf(0xFF555555, 0xFF757575, 0xFF969696, 0xFFB7B7B7, 0xFFD8D8D8, 0xFFFFFFFF).map(::Color)
     fun source(name: String) = when (name) { "claude-code" -> first; "codex" -> second; else -> third }
 }
 

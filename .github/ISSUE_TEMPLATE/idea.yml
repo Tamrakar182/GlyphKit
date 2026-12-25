@@ -1,0 +1,13 @@
+name: An idea
+description: A tool to connect, a phone to support, a pattern or anything else
+labels: [enhancement]
+body:
+  - type: textarea
+    attributes:
+      label: 'What would you like to be able to do?'
+    validations:
+      required: true
+  - type: textarea
+    attributes:
+      label: 'Anything that helps'
+      description: 'For a tool: a link to its documentation about hooks or plugins.'

@@ -9,7 +9,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -24,8 +24,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import com.glyphkit.engine.insights.Fact
@@ -47,7 +47,7 @@ private fun sign(tone: Tone) = when (tone) { Tone.GOOD -> "✓ "; Tone.BAD -> "�
 private fun inkOf(tone: Tone) = when (tone) { Tone.BAD -> MaterialTheme.colorScheme.error; Tone.MUTED -> MaterialTheme.colorScheme.onSurfaceVariant; else -> MaterialTheme.colorScheme.onSurface }
 
 @Composable
-fun InspectorScreen(source: InsightSource, insets: PaddingValues, copy: (String) -> Unit, openTrace: (String) -> Unit) {
+fun InspectorScreen(source: InsightSource, insets: PaddingValues, copy: (String) -> Unit, openTrace: (String) -> Unit, back: (() -> Unit)? = null) {
     var tab by rememberSaveable { mutableStateOf(InspectorTab.EVENTS) }
     var text by rememberSaveable { mutableStateOf("") }
     var from by rememberSaveable { mutableStateOf<String?>(null) }
@@ -63,12 +63,10 @@ fun InspectorScreen(source: InsightSource, insets: PaddingValues, copy: (String)
         val query = InspectorQuery(tab, text.ifBlank { null }, from.takeIf { events }, project.takeIf { events }, session, minimumLevel = level)
         do { val next = source.page(query); failed = next == null; if (next != null) page = next; delay(if (tab == InspectorTab.HARDWARE || tab == InspectorTab.SCHEDULER) 1_000 else 2_000) } while (!paused)
     }
-    LazyColumn(contentPadding = insets, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    LazyColumn(contentPadding = insets, verticalArrangement = Arrangement.spacedBy(rowGap)) {
         item {
-            Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
-                Text("Inspector", style = MaterialTheme.typography.headlineMedium)
-                TextButton({ paused = !paused }) { Text(if (paused) "Resume" else "Pause") }
-            }
+            Column(Modifier.padding(bottom = 10.dp)) {
+            Heading("Inspector", back) { TextButton({ paused = !paused }) { Text(if (paused) "Resume" else "Pause") } }
             Chips(InspectorTab.entries, tab, { it.label }) { tab = it; page = null; open = null }
             if (tab != InspectorTab.PERFORMANCE && tab != InspectorTab.CRASHES) OutlinedTextField(text, { text = it.take(80) }, Modifier.widthIn(max = 480.dp).fillMaxWidth(), label = { Text("Search") }, singleLine = true)
             if (tab == InspectorTab.LOGS) Chips(listOf(Severity.TRACE, Severity.INFO, Severity.WARN, Severity.ERROR), level, { when (it) { Severity.TRACE -> "Everything"; Severity.INFO -> "Info and up"; Severity.WARN -> "Warnings and up"; else -> "Errors" } }) { level = it }
@@ -78,16 +76,17 @@ fun InspectorScreen(source: InsightSource, insets: PaddingValues, copy: (String)
                 page?.projects?.takeIf { it.size > 1 }?.let { projects -> Chips(listOf<String?>(null) + projects, project, { it ?: "Every project" }) { project = it } }
             }
             session?.let { TextButton({ session = null }) { Text("Only session ${it.take(12)} – show all") } }
+            }
         }
         val now = page
         if (now == null || now.tab != tab) item { Quiet(if (failed) "This can't be loaded. Is the desktop agent running?" else "Loading…") }
         else {
             if (failed) item { Text("Not up to date: the computer doesn't answer.", color = MaterialTheme.colorScheme.error) }
-            now.levels?.let { levels -> item { PhonePreview(DeviceProfile.PHONE_2A, { levels.toFloatArray() }, Modifier.height(180.dp), lightsOnly = true) } }
-            if (now.state.isNotEmpty()) item { Panel(if (tab == InspectorTab.RULES) "Rules" else "Now") { Facts(now.state) } }
+            now.levels?.let { levels -> item { PhonePreview(DeviceProfile.PHONE_2A, { levels.toFloatArray() }, Modifier.height(190.dp).padding(bottom = 10.dp), lightsOnly = true) } }
+            if (now.state.isNotEmpty()) item { Column(Modifier.padding(bottom = 10.dp)) { Panel(if (tab == InspectorTab.RULES) "Rules" else "Now") { Facts(now.state) } } }
             if (now.rows.isEmpty()) item { Quiet("Nothing here${if (text.isNotBlank()) " that matches" else " yet"}.") }
-            items(now.rows, key = { it.id }) { row ->
-                Entry(row, open == row.id, { open = if (open == row.id) null else row.id }, copy, openTrace.takeIf { row.traceId != null }) { session = it }
+            itemsIndexed(now.rows, key = { _, row -> row.id }) { i, row ->
+                Entry(row, rowShape(i, now.rows.size), open == row.id, { open = if (open == row.id) null else row.id }, copy, openTrace.takeIf { row.traceId != null }) { session = it }
             }
         }
     }
@@ -105,9 +104,9 @@ private fun Facts(facts: List<Fact>) = Column(verticalArrangement = Arrangement.
 }
 
 @Composable
-private fun Entry(row: InspectorRow, open: Boolean, toggle: () -> Unit, copy: (String) -> Unit, openTrace: ((String) -> Unit)?, onlySession: (String) -> Unit) =
-    Card(toggle, Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(MaterialTheme.colorScheme.surfaceContainerHigh)) {
-        Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp), Arrangement.spacedBy(2.dp)) {
+private fun Entry(row: InspectorRow, shape: Shape, open: Boolean, toggle: () -> Unit, copy: (String) -> Unit, openTrace: ((String) -> Unit)?, onlySession: (String) -> Unit) =
+    Card(toggle, Modifier.fillMaxWidth(), shape = shape, colors = CardDefaults.cardColors(MaterialTheme.colorScheme.surfaceContainerHigh)) {
+        Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), Arrangement.spacedBy(2.dp)) {
             Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp)) {
                 Text(sign(row.tone) + row.title, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, color = inkOf(row.tone))
                 row.at?.let { Text(clock(it, "HH:mm:ss"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
@@ -133,8 +132,7 @@ fun TraceScreen(source: InsightSource, id: String, insets: PaddingValues, back: 
     LaunchedEffect(id) { repeat(5) { val next = source.trace(id); failed = next == null && spans == null; if (next != null) spans = next; delay(1_500) } }
     LazyColumn(contentPadding = insets, verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item {
-            Row(verticalAlignment = Alignment.CenterVertically) { TextButton(back) { Text("Back") }; Text("Trace", style = MaterialTheme.typography.headlineSmall) }
-            Quiet(id)
+            Heading("Trace", back, id)
         }
         val now = spans
         item {
@@ -156,22 +154,24 @@ fun TraceScreen(source: InsightSource, id: String, insets: PaddingValues, back: 
 
 /** Every file of a diagnostic bundle, to read before it is saved. Nothing here sends it anywhere. */
 @Composable
-fun DiagnosticsScreen(load: suspend () -> Map<String, String>?, insets: PaddingValues, save: (Map<String, String>) -> Unit) {
+fun DiagnosticsScreen(load: suspend () -> Map<String, String>?, insets: PaddingValues, save: (Map<String, String>) -> Unit, back: (() -> Unit)? = null) {
     var files by remember { mutableStateOf<Map<String, String>?>(null) }
     var failed by remember { mutableStateOf(false) }
     var open by rememberSaveable { mutableStateOf<String?>(null) }
     LaunchedEffect(Unit) { files = load(); failed = files == null }
-    LazyColumn(contentPadding = insets, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    LazyColumn(contentPadding = insets, verticalArrangement = Arrangement.spacedBy(rowGap)) {
         item {
-            Text("Diagnostics", style = MaterialTheme.typography.headlineMedium)
+            Column(Modifier.padding(bottom = 10.dp)) {
+            Heading("Diagnostics", back)
             Quiet("For a bug report. Keys, prompts, commands and personal paths are already removed. GlyphKit never sends this anywhere; read it, save it and decide yourself.")
             files?.let { TextButton({ save(it) }) { Text("Save as a ZIP file") } }
+            }
         }
         val now = files
         if (now == null) item { Quiet(if (failed) "This can't be loaded. Is the desktop agent running?" else "Collecting…") }
-        else items(now.entries.toList(), key = { it.key }) { (name, text) ->
-            Card({ open = if (open == name) null else name }, Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(MaterialTheme.colorScheme.surfaceContainerHigh)) {
-                Column(Modifier.padding(12.dp)) {
+        else itemsIndexed(now.entries.toList(), key = { _, file -> file.key }) { i, (name, text) ->
+            Card({ open = if (open == name) null else name }, Modifier.fillMaxWidth(), shape = rowShape(i, now.size), colors = CardDefaults.cardColors(MaterialTheme.colorScheme.surfaceContainerHigh)) {
+                Column(Modifier.padding(16.dp)) {
                     Line(name, "%,d characters".format(text.length))
                     if (open == name) SelectionContainer { Text(if (text.length > 20_000) text.take(20_000) + "\n…the rest is in the ZIP file" else text, style = MaterialTheme.typography.bodySmall, fontFamily = FontFamily.Monospace) }
                 }

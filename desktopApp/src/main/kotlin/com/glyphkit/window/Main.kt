@@ -9,13 +9,10 @@ import androidx.compose.material.icons.outlined.BarChart
 import androidx.compose.material.icons.outlined.BugReport
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationRail
 import androidx.compose.material3.NavigationRailItem
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.Typography
-import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -23,7 +20,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.platform.Font
 import androidx.compose.ui.unit.DpSize
@@ -42,6 +38,7 @@ import com.glyphkit.observability.diagnostics.DiagnosticBundle
 import com.glyphkit.ui.AnalyticsScreen
 import com.glyphkit.ui.DiagnosticsScreen
 import com.glyphkit.ui.InspectorScreen
+import com.glyphkit.ui.NothingTheme
 import com.glyphkit.ui.TraceScreen
 import java.awt.FileDialog
 import java.awt.Frame
@@ -79,20 +76,14 @@ class Agent(private val home: File = File(System.getenv("GLYPHKIT_HOME") ?: "${S
     suspend fun diagnostics(): Map<String, String>? = call("/diagnostics")?.let { GlyphJson.decodeFromString(it) }
 }
 
-private val typography = Typography().run {
-    val sans = FontFamily(Font("google_sans_flex.ttf"))
-    fun TextStyle.flex() = copy(fontFamily = sans)
-    Typography(
-        displayLarge.flex(), displayMedium.flex(), displaySmall.flex(), headlineLarge.flex(), headlineMedium.flex(), headlineSmall.flex(),
-        titleLarge.flex(), titleMedium.flex(), titleSmall.flex(), bodyLarge.flex(), bodyMedium.flex(), bodySmall.flex(),
-        labelLarge.flex(), labelMedium.flex(), labelSmall.flex(),
-    )
-}
+private val sans = FontFamily(Font("geist.ttf"))
+private val serif = FontFamily(Font("roboto_serif_light.ttf"))
+private val dots = FontFamily(Font("doto_round.ttf"))
 
 enum class Place(val label: String, val icon: ImageVector) { ANALYTICS("Analytics", Icons.Outlined.BarChart), INSPECTOR("Inspector", Icons.Outlined.Search), DIAGNOSTICS("Diagnostics", Icons.Outlined.BugReport) }
 
 @Composable
-fun Window(source: InsightSource, diagnostics: suspend () -> Map<String, String>?, start: Place = Place.ANALYTICS, copy: (String) -> Unit = {}, save: (Map<String, String>) -> Unit = {}) = MaterialTheme(darkColorScheme(), typography = typography) {
+fun Window(source: InsightSource, diagnostics: suspend () -> Map<String, String>?, start: Place = Place.ANALYTICS, copy: (String) -> Unit = {}, save: (Map<String, String>) -> Unit = {}) = NothingTheme(sans, serif, dots) {
     var place by remember { mutableStateOf(start) }
     var trace by remember { mutableStateOf<String?>(null) }
     Surface(Modifier.fillMaxSize()) {
@@ -104,7 +95,7 @@ fun Window(source: InsightSource, diagnostics: suspend () -> Map<String, String>
                 when {
                     id != null -> TraceScreen(source, id, insets) { trace = null }
                     place == Place.ANALYTICS -> AnalyticsScreen(source, insets) { trace = it }
-                    place == Place.INSPECTOR -> InspectorScreen(source, insets, copy) { trace = it }
+                    place == Place.INSPECTOR -> InspectorScreen(source, insets, copy, { trace = it })
                     else -> DiagnosticsScreen(diagnostics, insets, save)
                 }
             }

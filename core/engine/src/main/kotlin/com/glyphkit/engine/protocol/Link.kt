@@ -127,6 +127,12 @@ class Link(
         return decoded
     }
 
+    /** For a message that [Seal] couldn't open. The connection can't be trusted after it. */
+    fun unsealed(): ErrorCode {
+        observability.analytics.track(EventType.MESSAGE_REJECTED, errorCode = ErrorCode.TRANSPORT_AUTH_FAILED, properties = mapOf("reason" to "Not sealed by the paired device"))
+        return ErrorCode.TRANSPORT_AUTH_FAILED
+    }
+
     fun close() {
         inbox.close()
         worker.cancel()

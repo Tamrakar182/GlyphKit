@@ -8,10 +8,13 @@ import com.glyphkit.observability.api.GlyphJson
 import com.glyphkit.observability.api.Ids
 import java.time.Duration
 import java.time.Instant
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.longOrNull
+import kotlinx.serialization.json.put
 
 /**
  * Reads what tools send in their own form. Only what is named here is ever looked at: prompts,
@@ -26,6 +29,7 @@ class Integrations(private val projects: Projects, private val resumed: (source:
         /** False until a turn is seen to start, because GlyphKit may have been started in the middle of one. */
         var turnSeen = false
         var lastEventAt: Instant = Instant.now()
+        val subagents = HashSet<String>()
     }
 
     private val sessions = HashMap<String, Session>()
@@ -34,7 +38,9 @@ class Integrations(private val projects: Projects, private val resumed: (source:
         if (body.length > MAX_CHARS) throw Refusal(ErrorCode.PROTOCOL_MALFORMED, "The event is too large")
         val json = GlyphJson.parseToJsonElement(body) as? JsonObject ?: throw Refusal(ErrorCode.PROTOCOL_MALFORMED, "Not a JSON object")
         return when (source) {
-            "claude-code", "codex" -> listOfNotNull(agent(source, json, now))
+            // The OpenCode plugin in this repository already uses the names of Claude Code's events.
+            "claude-code", "codex", "opencode" -> listOfNotNull(agent(source, json, now))
+            "antigravity" -> listOfNotNull(antigravity(json, now))
             "gradle" -> build(json)
             else -> throw Refusal(ErrorCode.PROTOCOL_MALFORMED, "There is no integration called that")
         }
@@ -92,6 +98,40 @@ class Integrations(private val projects: Projects, private val resumed: (source:
             "SubagentStop" -> json.text("agent_id")?.let(::safe)?.let { activity(EventType.AGENT_SUBAGENT_COMPLETED, "agent-end/$it/${now.epochSecond / 2}", it) }
             else -> null
         }
+    }
+
+    /**
+     * Antigravity reports every call of the model instead of whole turns, and a subagent as a conversation
+     * of its own. It doesn't report that it waits for an approval, only that it asks a question.
+     */
+    @Synchronized
+    private fun antigravity(json: JsonObject, now: Instant): Activity? {
+        val id = json.text("conversationId")?.let(::safe) ?: return null
+        val root = json.text("rootConversationId")?.let(::safe) ?: id
+        val session = sessions["antigravity/$root"]
+        val question = (json["toolCall"] as? JsonObject)?.takeIf { it.text("name") == "ask_question" }
+        val event = when (json.text("hookEventName")) {
+            "SessionStart" -> if (id == root) "SessionStart" else return null
+            "PreInvocation" -> when {
+                id != root -> if (sessions.getOrPut("antigravity/$root") { Session(null) }.subagents.add(id)) "SubagentStart" else return null
+                session?.turn == null || json.number("invocationNum") == 0L -> "UserPromptSubmit"
+                else -> { session.lastEventAt = now; return null }
+            }
+            "PreToolUse" -> if (question != null) "PermissionRequest" else return null
+            "PostToolUse" -> if (question != null) "PostToolUse" else return null
+            "Stop" -> if (id != root) { if (session?.subagents?.remove(id) == true) "SubagentStop" else return null } else when (json.text("terminationReason")) {
+                "USER_CANCELED" -> "Interrupt"
+                "ERROR", "MAX_INVOCATIONS", "MAX_FORCED_INVOCATIONS", "MAX_TOKEN_BUDGET_EXCEEDED" -> "StopFailure"
+                else -> "Stop"
+            }
+            else -> return null
+        }
+        val folder = json.text("cwd")?.ifEmpty { null } ?: ((json["workspacePaths"] as? JsonArray)?.firstOrNull() as? JsonPrimitive)?.contentOrNull
+        return agent("antigravity", buildJsonObject {
+            put("session_id", root); put("hook_event_name", event); put("agent_id", id); put("cwd", folder)
+            if (question != null) { put("tool_name", "AskUserQuestion"); put("tool_input", question.text("id")) }
+            put("error", json.text("terminationReason")?.lowercase())
+        }, now)
     }
 
     /** What the Gradle plugin in this repository sends. */
