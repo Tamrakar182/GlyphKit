@@ -1,0 +1,44 @@
+# Installs the Homebrew formula on a Mac as a person would. Only by hand, because Mac runners are scarce. It publishes nothing.
+#   gh workflow run homebrew.yml
+name: Homebrew
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  homebrew:
+    name: Install and start
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+      - run: scripts/release.sh
+      - name: Install it as a person would
+        env:
+          HOMEBREW_NO_AUTO_UPDATE: 1
+        run: |
+          brew tap-new --no-git glyphkit/ci
+          tap=$(brew --repository)/Library/Taps/glyphkit/homebrew-ci
+          mkdir -p "$tap/Formula"
+          sed "s|^  url .*|  url \"file://$PWD/$(ls build/release/glyphkit-*.tar.gz)\"|" build/release/glyphkit.rb > "$tap/Formula/glyphkit.rb"
+          brew install glyphkit/ci/glyphkit
+          brew test glyphkit/ci/glyphkit
+          brew style glyphkit/ci/glyphkit
+      - name: Start and quit the desktop agent
+        env:
+          GLYPHKIT_HOME: ${{ runner.temp }}/glyphkit
+          GLYPHKIT_NO_ADB: 1
+        run: |
+          glyphkit start
+          glyphkit status
+          glyphkit quit

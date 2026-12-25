@@ -36,7 +36,9 @@ If you add a library to the phone app, add its licence to `licenses/app.txt`. Th
 ## Releasing
 
 1. Set the new version in `build.gradle.kts` and in `Daemon.kt`, and describe it in `CHANGELOG.md`.
-2. Once that is on `main` and CI is green: `git tag v0.2.0 && git push origin v0.2.0`.
+2. Run the tests on a Mac as well, which CI only does when asked: `gh workflow run ci.yml`.
+3. If the formula, `scripts/release.sh` or the start scripts changed, try the installation on a Mac runner: `gh workflow run homebrew.yml`.
+4. Once that is on `main` and CI is green: `git tag v0.2.0 && git push origin v0.2.0`.
 
 The release workflow tests, builds, signs the phone app, makes the GitHub release and updates the Homebrew tap. The Mac window is built only when asked, before or after a release:
 
