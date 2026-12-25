@@ -38,9 +38,29 @@ If you add a library to the phone app, add its licence to `licenses/app.txt`. Th
 1. Set the new version in `build.gradle.kts` and in `Daemon.kt`, and describe it in `CHANGELOG.md`.
 2. Once that is on `main` and CI is green: `git tag v0.2.0 && git push origin v0.2.0`.
 
-The release workflow tests, builds, makes the GitHub release and updates the Homebrew tap. It needs two things once:
+The release workflow tests, builds, signs the phone app, makes the GitHub release and updates the Homebrew tap. The Mac window is built only when asked, before or after a release:
+
+```
+gh workflow run mac-app.yml                 # a DMG of main, to download from the run
+gh workflow run mac-app.yml --ref v0.2.0    # also adds it to that release
+```
+
+The DMG isn't signed by Apple, which needs a paid developer account. It is for the processor of the runner, Apple silicon.
+
+Releasing needs three things once:
 
 - A public repository named `homebrew-tap` with at least one commit: `gh repo create homebrew-tap --public --add-readme`
 - A secret `TAP_TOKEN` in this repository: a fine-grained token that may write the contents of `homebrew-tap` and nothing else.
+- A signing key. Android only installs an update signed with the same key, so **keep a backup of it and its password somewhere else**. `gh` asks for each value, which keeps it out of the shell history:
 
-`scripts/release.sh` builds the same files into `build/release` without publishing anything.
+```
+keytool -genkeypair -v -keystore ~/glyphkit-release.jks -alias glyphkit -keyalg RSA -keysize 4096 -validity 10000
+base64 -i ~/glyphkit-release.jks | gh secret set GLYPHKIT_KEYSTORE_BASE64
+gh secret set GLYPHKIT_KEYSTORE_PASSWORD
+gh secret set GLYPHKIT_KEY_ALIAS      # glyphkit
+gh secret set GLYPHKIT_KEY_PASSWORD   # the same as the keystore password, unless you chose another
+```
+
+To sign on your own computer, put `storeFile`, `storePassword`, `keyAlias` and `keyPassword` in `keystore.properties`, which Git ignores, and build with `./gradlew --no-configuration-cache :androidApp:assembleRelease`.
+
+`scripts/release.sh` builds the Homebrew files into `build/release` without publishing anything.

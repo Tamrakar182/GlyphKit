@@ -42,7 +42,9 @@ Tried with the real tools, on the emulator with simulated lights:
 ## Open
 
 - **First release:** the workflow is ready (see "Releasing" in `CONTRIBUTING.md`) but hasn't run. Until it has, `brew install` finds nothing.
-- **Phone app download:** there is none, because the app contains Nothing's SDK, which has no stated licence.
+- **Phone app download:** the release workflow signs and publishes an APK once the key is set up. The APK contains Nothing's SDK, which has no stated licence, so ask Nothing whether it may be passed on.
+- **Shrunk release app:** R8 is on, with Nothing's SDK left whole (`androidApp/proguard-rules.pro`). Pairing, playing and the main screens work on the emulator. Nobody has seen it light the real phone yet.
+- **Mac window as a DMG:** built by hand with `mac-app.yml`. Not signed or notarised by Apple. The workflow hasn't run yet.
 - **Antigravity** is written after its documentation and hasn't been tried in the app itself.
 - **Wi-Fi and Tailscale:** `glyphkit network wifi | tailscale | both` lets a paired phone connect without a cable. Wi-Fi works on the real phone (see above). Not tried yet: Tailscale, reconnecting after the phone has slept, and battery use.
 - **On the real phone:** the Patterns, Studio, Analytics and Inspector screens have only been seen on the emulator.

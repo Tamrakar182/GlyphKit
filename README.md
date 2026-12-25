@@ -32,7 +32,9 @@ You can change all of this, make your own patterns, or ask an agent to make them
 You need a **Nothing Phone (2a)** with Android 14 or later, a USB cable for the first connection, and a Mac. Linux should work but is untested. On other phones, the app only shows a picture of the lights.
 
 <a name="install-the-phone-app"></a>
-**1. The phone app.** There is no download yet, so it is built from this repository. That takes JDK 21 and the Android SDK. Turn on USB debugging, plug the phone in, and run:
+**1. The phone app.** Download `glyphkit-<version>.apk` from the [latest release](https://github.com/Tamrakar182/GlyphKit/releases/latest) and open it on the phone. A copy you built yourself has another signature and must be uninstalled first.
+
+Or build it from this repository. That takes JDK 21 and the Android SDK. Turn on USB debugging, plug the phone in, and run:
 
 ```sh
 git clone https://github.com/Tamrakar182/GlyphKit.git && cd GlyphKit
@@ -60,6 +62,8 @@ With JDK 21, in a copy of this repository:
 The command is then at `desktop/build/install/glyphkit/bin/glyphkit`. Add that folder to your `PATH`.
 
 </details>
+
+**3. The Mac window,** if you want analytics and the inspector on the computer too. Some [releases](https://github.com/Tamrakar182/GlyphKit/releases) have a DMG for Apple silicon. It needs the desktop agent from step 2. Apple hasn't checked it, so the first time, macOS blocks it: allow it under **System Settings > Privacy & Security > Open Anyway**.
 
 ## The app
 
@@ -118,6 +122,6 @@ Want to help? [CONTRIBUTING.md](CONTRIBUTING.md) has all you need, and you don't
 
 ## Licence
 
-[MIT](LICENSE). The fonts Geist, Roboto Serif and Doto are under the SIL Open Font License, in [licenses](licenses). The app lists everything it contains under **Licences**. Nothing's Glyph SDK has no stated licence, so it is downloaded when you build and not included here.
+[MIT](LICENSE). The fonts Geist, Roboto Serif and Doto are under the SIL Open Font License, in [licenses](licenses). The app lists everything it contains under **Licences**. Nothing's Glyph SDK has no stated licence, so it is downloaded when you build and not kept in this repository. The released phone app contains it.
 
 GlyphKit isn't made or endorsed by Nothing. "Nothing" and "Glyph" belong to their owner.

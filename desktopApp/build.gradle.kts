@@ -1,3 +1,5 @@
+import org.jetbrains.compose.desktop.application.dsl.TargetFormat
+
 plugins {
     alias(libs.plugins.kotlin.jvm)
     alias(libs.plugins.kotlin.compose)
@@ -25,5 +27,13 @@ dependencies {
 
 compose.desktop.application {
     mainClass = "com.glyphkit.window.MainKt"
-    nativeDistributions { packageName = "GlyphKit"; packageVersion = "1.0.0" }
+    nativeDistributions {
+        targetFormats(TargetFormat.Dmg)
+        packageName = "GlyphKit"
+        // macOS refuses versions that start with 0. The workflow puts the real one in the file name.
+        packageVersion = version.toString().takeUnless { it.startsWith("0.") } ?: "1.0.0"
+        // The app brings its own small Java, which leaves out what isn't named here.
+        modules("java.instrument", "java.net.http", "jdk.unsupported")
+        macOS { bundleID = "com.glyphkit.window" }
+    }
 }

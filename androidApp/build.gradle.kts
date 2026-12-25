@@ -1,6 +1,7 @@
 import org.gradle.api.artifacts.component.ModuleComponentIdentifier
 import org.gradle.api.artifacts.result.ResolvedComponentResult
 import org.gradle.api.artifacts.result.ResolvedDependencyResult
+import java.util.Properties
 
 plugins {
     alias(libs.plugins.android.application)
@@ -10,6 +11,14 @@ plugins {
 
 val glyphSdk = file("libs/glyph-matrix-sdk-2.0.aar")
 
+// The release key comes from keystore.properties here, or from the environment on GitHub. See "Releasing" in CONTRIBUTING.md.
+// With neither, the release build still works and is left unsigned.
+val signing = Properties().apply {
+    providers.fileContents(rootProject.layout.projectDirectory.file("keystore.properties")).asText.orNull?.let { load(it.reader()) }
+}
+fun signing(key: String, variable: String): String? = signing.getProperty(key) ?: providers.environmentVariable(variable).orNull?.ifEmpty { null }
+val keystore = signing("storeFile", "GLYPHKIT_KEYSTORE")
+
 android {
     namespace = "com.glyphkit.android"
     compileSdk { version = release(libs.versions.compileSdk.get().toInt()) { minorApiLevel = 1 } }
@@ -17,8 +26,25 @@ android {
         applicationId = "com.glyphkit.android"
         minSdk = libs.versions.minSdk.get().toInt()
         targetSdk = libs.versions.compileSdk.get().toInt()
-        versionCode = 1
+        // 1.2.3 becomes 10203, so a new version always counts as newer.
+        versionCode = version.toString().split(".").fold(0) { code, part -> code * 100 + part.toInt() }
         versionName = version.toString()
+    }
+    signingConfigs {
+        if (keystore != null) create("release") {
+            storeFile = rootProject.file(keystore)
+            storePassword = signing("storePassword", "GLYPHKIT_KEYSTORE_PASSWORD")
+            keyAlias = signing("keyAlias", "GLYPHKIT_KEY_ALIAS")
+            keyPassword = signing("keyPassword", "GLYPHKIT_KEY_PASSWORD")
+        }
+    }
+    buildTypes {
+        release {
+            signingConfig = signingConfigs.findByName("release")
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+        }
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17

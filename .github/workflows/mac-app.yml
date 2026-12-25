@@ -1,0 +1,47 @@
+# Builds the Mac window as a DMG. Only by hand, because Mac runners are scarce and cost ten times as much in a private repository.
+#   gh workflow run mac-app.yml                  the DMG of main, kept with the run for two weeks
+#   gh workflow run mac-app.yml --ref v0.1.0     also adds it to that release
+name: Mac app
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  dmg:
+    name: DMG
+    runs-on: macos-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+        with:
+          cache-disabled: ${{ github.ref_type == 'tag' }}
+      - run: ./gradlew :desktopApp:test :desktopApp:packageDmg
+      - name: Name it after the version and the processor
+        run: |
+          version=$(sed -n 's/^ *version = "\(.*\)"$/\1/p' build.gradle.kts)
+          [ "$GITHUB_REF_TYPE" != tag ] || [ "v$version" = "$GITHUB_REF_NAME" ] || { echo "::error::The tag is $GITHUB_REF_NAME but the version is $version."; exit 1; }
+          mkdir dist
+          cp desktopApp/build/compose/binaries/main/dmg/*.dmg "dist/glyphkit-$version-mac-$(uname -m).dmg"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: mac-app
+          path: dist/
+          if-no-files-found: error
+          retention-days: 14
+      - name: Add it to the release
+        if: github.ref_type == 'tag'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "$GITHUB_REF_NAME" dist/*.dmg --repo "$GITHUB_REPOSITORY" --clobber
