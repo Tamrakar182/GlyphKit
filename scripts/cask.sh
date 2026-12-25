@@ -9,4 +9,4 @@ sum=$(gh release view "v$version" --repo Tamrakar182/GlyphKit --json assets --jq
 [ -n "$sum" ] || { echo "Release v$version has no $dmg." >&2; exit 1; }
 mkdir -p build/homebrew/Casks
 sed -e 1d -e "s|@VERSION@|$version|" -e "s|@SHA256@|$sum|" packaging/glyphkit-app.rb > build/homebrew/Casks/glyphkit-app.rb
-echo "Copy build/homebrew/Casks/glyphkit-app.rb into Casks/ of https://github.com/Tamrakar182/homebrew-tap"
+echo "Wrote build/homebrew. scripts/update-tap.sh publishes it."

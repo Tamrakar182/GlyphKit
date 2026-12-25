@@ -48,5 +48,20 @@ class WindowTest {
 
     @Test fun `an agent that isn't there gives no answer instead of an error`() = runBlocking<Unit> {
         val nobody = Agent(File("/nonexistent"), 1); assertNull(nobody.dashboard(TimeRange.TODAY)); assertNull(nobody.page(InspectorQuery(InspectorTab.LOGS))); assertNull(nobody.trace("x"))
+        assertEquals("The desktop agent isn't running", nobody.state())
+    }
+
+    @Test fun `the menu bar says whether a phone is connected`() = runBlocking<Unit> {
+        val home = kotlin.io.path.createTempDirectory("glyphkit").toFile().apply { File(this, "token").writeText("t") }
+        var answer = "{}"
+        val server = com.sun.net.httpserver.HttpServer.create(java.net.InetSocketAddress("127.0.0.1", 0), 0)
+        server.createContext("/v1/status") { call -> answer.toByteArray().let { call.sendResponseHeaders(200, it.size.toLong()); call.responseBody.use { out -> out.write(it) } } }
+        server.start()
+        try {
+            val agent = Agent(home, server.address.port)
+            assertEquals("No phone connected", agent.state())
+            answer = """{"phone":null}"""; assertEquals("No phone connected", agent.state())
+            answer = """{"phone":{"model":"A142"}}"""; assertEquals("Phone connected", agent.state())
+        } finally { server.stop(0); home.deleteRecursively() }
     }
 }

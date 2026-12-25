@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- The Mac window has GlyphKit's own icon, and a dark title bar.
+- It stays in the menu bar when closed, and shows there whether the phone is connected.
+
 ## 0.1.0
 
 The first version.

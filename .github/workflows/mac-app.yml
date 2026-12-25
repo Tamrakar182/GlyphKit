@@ -1,6 +1,7 @@
 # Builds the Mac window as a DMG. Only by hand, because Mac runners are scarce and cost ten times as much in a private repository.
 #   gh workflow run mac-app.yml                  the DMG of main, kept with the run for two weeks
-#   gh workflow run mac-app.yml --ref v0.1.0     also adds it to that release
+#   gh workflow run mac-app.yml --ref v0.1.0     also adds it to that release and updates Homebrew
+# scripts/publish-mac.sh does the latter on your own Mac, without the wait.
 name: Mac app
 
 on:
@@ -20,6 +21,14 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - name: Check that the tag names this version
+        if: github.ref_type == 'tag'
+        run: grep -qxF "    version = \"${GITHUB_REF_NAME#v}\"" build.gradle.kts || { echo "::error::$GITHUB_REF_NAME doesn't match the version in build.gradle.kts."; exit 1; }
+      - name: Check that Homebrew can be updated
+        if: github.ref_type == 'tag'
+        env:
+          TAP_TOKEN: ${{ secrets.TAP_TOKEN }}
+        run: '[[ -n $TAP_TOKEN ]] || { echo "::error::The TAP_TOKEN secret is missing. See Releasing in CONTRIBUTING.md."; exit 1; }'
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
@@ -27,21 +36,21 @@ jobs:
       - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
         with:
           cache-disabled: ${{ github.ref_type == 'tag' }}
-      - run: ./gradlew :desktopApp:test :desktopApp:packageDmg
-      - name: Name it after the version and the processor
-        run: |
-          version=$(sed -n 's/^ *version = "\(.*\)"$/\1/p' build.gradle.kts)
-          [ "$GITHUB_REF_TYPE" != tag ] || [ "v$version" = "$GITHUB_REF_NAME" ] || { echo "::error::The tag is $GITHUB_REF_NAME but the version is $version."; exit 1; }
-          mkdir dist
-          cp desktopApp/build/compose/binaries/main/dmg/*.dmg "dist/glyphkit-$version-mac-$(uname -m).dmg"
+      - run: scripts/build-dmg.sh
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: mac-app
-          path: dist/
+          path: build/mac/
           if-no-files-found: error
           retention-days: 14
       - name: Add it to the release
         if: github.ref_type == 'tag'
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release upload "$GITHUB_REF_NAME" dist/*.dmg --repo "$GITHUB_REPOSITORY" --clobber
+        run: gh release upload "$GITHUB_REF_NAME" build/mac/*.dmg --repo "$GITHUB_REPOSITORY" --clobber
+      - name: Update the Homebrew tap
+        if: github.ref_type == 'tag'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAP_TOKEN: ${{ secrets.TAP_TOKEN }}
+        run: scripts/update-tap.sh

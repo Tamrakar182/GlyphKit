@@ -1,5 +1,7 @@
 <div align="center">
 
+<img src="docs/images/icon.png" width="112" alt="">
+
 # GlyphKit
 
 **Your coding agents and builds, on the lights of a Nothing Phone.**
@@ -69,7 +71,7 @@ The command is then at `desktop/build/install/glyphkit/bin/glyphkit`. Add that f
 brew install --cask tamrakar182/tap/glyphkit-app
 ```
 
-Or take the DMG that some [releases](https://github.com/Tamrakar182/GlyphKit/releases) have. It needs the desktop agent from step 2. Apple hasn't checked it, so the first time, macOS blocks it: allow it under **System Settings > Privacy & Security > Open Anyway**.
+Or take the DMG that some [releases](https://github.com/Tamrakar182/GlyphKit/releases) have. It needs the desktop agent from step 2. Closing the window leaves GlyphKit in the menu bar, which shows whether the phone is connected. Apple hasn't checked it, so the first time, macOS blocks it: allow it under **System Settings > Privacy & Security > Open Anyway**.
 
 ## The app
 

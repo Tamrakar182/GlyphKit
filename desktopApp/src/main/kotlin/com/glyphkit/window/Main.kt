@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.BarChart
 import androidx.compose.material.icons.outlined.BugReport
@@ -14,6 +15,7 @@ import androidx.compose.material3.NavigationRailItem
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -22,10 +24,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.platform.Font
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.WindowState
-import androidx.compose.ui.window.singleWindowApplication
+import androidx.compose.ui.window.Tray
+import androidx.compose.ui.window.Window
+import androidx.compose.ui.window.application
+import androidx.compose.ui.window.isTraySupported
+import androidx.compose.ui.window.rememberWindowState
 import com.glyphkit.engine.insights.Dashboard
 import com.glyphkit.engine.insights.InsightSource
 import com.glyphkit.engine.insights.InspectorPage
@@ -40,10 +47,12 @@ import com.glyphkit.ui.DiagnosticsScreen
 import com.glyphkit.ui.InspectorScreen
 import com.glyphkit.ui.NothingTheme
 import com.glyphkit.ui.TraceScreen
+import java.awt.Desktop
 import java.awt.FileDialog
 import java.awt.Frame
 import java.awt.Toolkit
 import java.awt.datatransfer.StringSelection
+import java.awt.desktop.AppReopenedListener
 import java.io.File
 import java.net.URI
 import java.net.http.HttpClient
@@ -52,7 +61,10 @@ import java.net.http.HttpResponse
 import java.time.Duration
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.jsonObject
 
 /** Asks the desktop agent. A null answer means it isn't running or didn't understand. */
 class Agent(private val home: File = File(System.getenv("GLYPHKIT_HOME") ?: "${System.getProperty("user.home")}/.glyphkit"), private val port: Int = System.getenv("GLYPHKIT_PORT")?.toIntOrNull() ?: DEFAULT_PORT) : InsightSource {
@@ -73,6 +85,13 @@ class Agent(private val home: File = File(System.getenv("GLYPHKIT_HOME") ?: "${S
     override suspend fun dashboard(range: TimeRange): Dashboard? = call("/dashboard?range=$range")?.let { GlyphJson.decodeFromString(it) }
     override suspend fun page(query: InspectorQuery): InspectorPage? = call("/inspect", GlyphJson.encodeToString(query))?.let { GlyphJson.decodeFromString(it) }
     override suspend fun trace(id: String): List<SpanRecord>? = call("/traces/${id.filter(Char::isLetterOrDigit)}")?.let { GlyphJson.decodeFromString(it) }
+
+    /** One line for the menu bar. */
+    suspend fun state(): String {
+        val status = call("/status") ?: return "The desktop agent isn't running"
+        return if (GlyphJson.parseToJsonElement(status).jsonObject["phone"] is JsonObject) "Phone connected" else "No phone connected"
+    }
+
     suspend fun diagnostics(): Map<String, String>? = call("/diagnostics")?.let { GlyphJson.decodeFromString(it) }
 }
 
@@ -83,11 +102,11 @@ private val dots = FontFamily(Font("doto_round.ttf"))
 enum class Place(val label: String, val icon: ImageVector) { ANALYTICS("Analytics", Icons.Outlined.BarChart), INSPECTOR("Inspector", Icons.Outlined.Search), DIAGNOSTICS("Diagnostics", Icons.Outlined.BugReport) }
 
 @Composable
-fun Window(source: InsightSource, diagnostics: suspend () -> Map<String, String>?, start: Place = Place.ANALYTICS, copy: (String) -> Unit = {}, save: (Map<String, String>) -> Unit = {}) = NothingTheme(sans, serif, dots) {
+fun Window(source: InsightSource, diagnostics: suspend () -> Map<String, String>?, start: Place = Place.ANALYTICS, top: Dp = 0.dp, copy: (String) -> Unit = {}, save: (Map<String, String>) -> Unit = {}) = NothingTheme(sans, serif, dots) {
     var place by remember { mutableStateOf(start) }
     var trace by remember { mutableStateOf<String?>(null) }
     Surface(Modifier.fillMaxSize()) {
-        Row {
+        Row(Modifier.padding(top = top)) {
             NavigationRail { for (it in Place.entries) NavigationRailItem(place == it, { place = it; trace = null }, { Icon(it.icon, null) }, label = { Text(it.label) }) }
             Column(Modifier.weight(1f)) {
                 val insets = PaddingValues(24.dp)
@@ -104,11 +123,47 @@ fun Window(source: InsightSource, diagnostics: suspend () -> Map<String, String>
 }
 
 fun main() {
+    val mac = System.getProperty("os.name").startsWith("Mac")
+    if (mac) {
+        // Java reads these once, before its first window. The app is always dark, so its title bar and file dialog are too.
+        System.setProperty("apple.awt.application.appearance", "NSAppearanceNameDarkAqua")
+        System.setProperty("apple.awt.enableTemplateImages", "true") // the menu bar colours the icon
+    }
     val agent = Agent()
-    singleWindowApplication(WindowState(size = DpSize(1180.dp, 820.dp)), title = "GlyphKit") {
-        Window(agent, agent::diagnostics, copy = { Toolkit.getDefaultToolkit().systemClipboard.setContents(StringSelection(it), null) }) { files ->
-            val dialog = FileDialog(null as Frame?, "Save diagnostics", FileDialog.SAVE).apply { file = "glyphkit-diagnostics.zip"; isVisible = true }
-            dialog.file?.let { DiagnosticBundle(files).writeTo(File(dialog.directory, it)) }
+    application {
+        // Closing the window leaves GlyphKit in the menu bar. Nothing is drawn or asked for the window then.
+        var visible by remember { mutableStateOf(true) }
+        var opened by remember { mutableStateOf(0) }
+        fun show() { visible = true; opened++ }
+        LaunchedEffect(Unit) {
+            val desktop = if (Desktop.isDesktopSupported()) Desktop.getDesktop() else return@LaunchedEffect
+            if (desktop.isSupported(Desktop.Action.APP_EVENT_REOPENED)) desktop.addAppEventListener(AppReopenedListener { show() })
+        }
+        if (isTraySupported) {
+            var state by remember { mutableStateOf("Looking for the desktop agent") }
+            LaunchedEffect(Unit) { while (true) { state = agent.state(); delay(5_000) } }
+            Tray(painterResource("ic_glyph.xml"), tooltip = "GlyphKit", onAction = ::show) {
+                Item(state, enabled = false) {}
+                Separator()
+                Item("Open GlyphKit", onClick = ::show)
+                Separator()
+                Item("Quit GlyphKit", onClick = ::exitApplication)
+            }
+        }
+        val size = rememberWindowState(size = DpSize(1180.dp, 820.dp))
+        if (visible) Window({ if (isTraySupported) visible = false else exitApplication() }, size, title = "GlyphKit", icon = painterResource("icon.png")) {
+            remember {
+                // The app's own black runs up behind the window buttons.
+                if (mac) {
+                    for (name in listOf("fullWindowContent", "transparentTitleBar")) window.rootPane.putClientProperty("apple.awt.$name", true)
+                    window.rootPane.putClientProperty("apple.awt.windowTitleVisible", false)
+                }
+            }
+            LaunchedEffect(opened) { if (opened > 0) window.toFront() }
+            Window(agent, agent::diagnostics, top = if (mac) 28.dp else 0.dp, copy = { Toolkit.getDefaultToolkit().systemClipboard.setContents(StringSelection(it), null) }) { files ->
+                val dialog = FileDialog(null as Frame?, "Save diagnostics", FileDialog.SAVE).apply { file = "glyphkit-diagnostics.zip"; isVisible = true }
+                dialog.file?.let { DiagnosticBundle(files).writeTo(File(dialog.directory, it)) }
+            }
         }
     }
 }
