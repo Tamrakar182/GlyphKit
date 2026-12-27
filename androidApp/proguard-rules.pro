@@ -6,4 +6,4 @@
 -keepattributes SourceFile,LineNumberTable
 
 # Traces and crash reports name GlyphKit's own messages and errors, on the computer too.
--keepnames class com.glyphkit.**
+-keepnames class np.com.manjultamrakar.glyphkit.**

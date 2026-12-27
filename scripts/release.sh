@@ -4,7 +4,7 @@ cd "$(dirname "$0")/.."
 repo=Tamrakar182/GlyphKit
 
 version=$(sed -n 's/^ *version = "\(.*\)"$/\1/p' build.gradle.kts)
-grep -q "^const val VERSION = \"$version\"$" desktop/src/main/kotlin/com/glyphkit/desktop/Daemon.kt || { echo "build.gradle.kts and Daemon.kt name different versions." >&2; exit 1; }
+grep -q "^const val VERSION = \"$version\"$" desktop/src/main/kotlin/np/com/manjultamrakar/glyphkit/desktop/Daemon.kt || { echo "build.gradle.kts and Daemon.kt name different versions." >&2; exit 1; }
 
 ./gradlew --quiet :desktop:test :desktop:distTar
 rm -rf build/release

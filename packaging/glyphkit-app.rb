@@ -13,7 +13,7 @@ cask "glyphkit-app" do
 
   app "GlyphKit.app"
 
-  uninstall quit: "com.glyphkit.window"
+  uninstall quit: "np.com.manjultamrakar.glyphkit.window"
 
   caveats <<~EOS
     Apple hasn't checked this app, so macOS blocks it the first time. Allow it under

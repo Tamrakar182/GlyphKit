@@ -3,12 +3,15 @@ import java.awt.geom.*;
 import java.awt.image.BufferedImage;
 import java.nio.file.*;
 import java.util.Comparator;
+
 import javax.imageio.ImageIO;
 
 public class Icons {
     static final double X = 54, Y = 55.5, RING = 26.62;
 
-    static Shape circle(double radius) { return new Ellipse2D.Double(X - radius, Y - radius, 2 * radius, 2 * radius); }
+    static Shape circle(double radius) {
+        return new Ellipse2D.Double(X - radius, Y - radius, 2 * radius, 2 * radius);
+    }
 
     static Shape light(double fromX, double fromY, double toX, double toY) {
         double start = Math.toDegrees(Math.atan2(Y - fromY, fromX - X)), end = Math.toDegrees(Math.atan2(Y - toY, toX - X));
@@ -42,7 +45,7 @@ public class Icons {
     public static void main(String[] args) throws Exception {
         var set = Files.createTempDirectory("glyphkit").resolve("glyphkit.iconset");
         Files.createDirectory(set);
-        for (int n : new int[] {16, 32, 128, 256, 512}) {
+        for (int n : new int[]{16, 32, 128, 256, 512}) {
             ImageIO.write(tile(n), "png", set.resolve("icon_" + n + "x" + n + ".png").toFile());
             ImageIO.write(tile(n * 2), "png", set.resolve("icon_" + n + "x" + n + "@2x.png").toFile());
         }
@@ -51,7 +54,7 @@ public class Icons {
         try (var files = Files.walk(set.getParent())) {
             for (var file : files.sorted(Comparator.reverseOrder()).toList()) Files.delete(file);
         }
-        ImageIO.write(tile(512), "png", Path.of("desktopApp/src/main/resources/icon.png").toFile());
+        ImageIO.write(tile(512), "png", Path.of("desktopApp/src/main/composeResources/drawable/icon.png").toFile());
         ImageIO.write(tile(256), "png", Path.of("docs/images/icon.png").toFile());
     }
 }

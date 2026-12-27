@@ -4,6 +4,7 @@
 
 - The Mac window has GlyphKit's own icon, and a dark title bar.
 - It stays in the menu bar when closed, and shows there whether the phone is connected.
+- The app IDs, packages and Gradle plugin ID now start with `np.com.manjultamrakar.glyphkit`. Android installs the phone app as a new one: remove the old one and pair again. An existing Gradle connection keeps working.
 
 ## 0.1.0
 

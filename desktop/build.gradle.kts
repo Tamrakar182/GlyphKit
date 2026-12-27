@@ -6,7 +6,7 @@ plugins {
 
 application {
     applicationName = "glyphkit"
-    mainClass = "com.glyphkit.desktop.MainKt"
+    mainClass = "np.com.manjultamrakar.glyphkit.desktop.MainKt"
     applicationDefaultJvmArgs = listOf("-Djava.awt.headless=true", "-Xmx256m", "-XX:+UseSerialGC", "-XX:TieredStopAtLevel=1", "--enable-native-access=ALL-UNNAMED")
 }
 

@@ -11,23 +11,33 @@ sourceSets.main {
     resources.srcDir(rootDir.resolve("androidApp/src/main/res/font"))
 }
 
-tasks.processResources { from(rootDir.resolve("androidApp/src/main/res/drawable/ic_glyph.xml")) }
+val composeDrawables = tasks.register<Sync>("composeDrawables") {
+    from("src/main/composeResources")
+    from(rootDir.resolve("androidApp/src/main/res/drawable/ic_glyph.xml")) { into("drawable") }
+    into(layout.buildDirectory.dir("composeDrawables"))
+}
+
+compose.resources {
+    packageOfResClass = "np.com.manjultamrakar.glyphkit.window.resources"
+    customDirectory("main", layout.dir(composeDrawables.map { it.destinationDir }))
+}
 
 dependencies {
     implementation(projects.core.engine)
-    implementation(compose.desktop.currentOs)
     implementation(libs.compose.runtime)
     implementation(libs.compose.foundation)
     implementation(libs.compose.ui)
+    implementation(libs.compose.resources)
     implementation(libs.compose.material3)
     implementation(libs.compose.material.icons)
     implementation(libs.kotlinx.coroutines.swing)
     testImplementation(kotlin("test"))
-    testImplementation(compose.desktop.uiTestJUnit4)
+    testImplementation(libs.compose.ui.test)
 }
 
 compose.desktop.application {
-    mainClass = "com.glyphkit.window.MainKt"
+    mainClass = "np.com.manjultamrakar.glyphkit.window.MainKt"
+    jvmArgs("--enable-native-access=ALL-UNNAMED")
     if (System.getProperty("os.name").startsWith("Mac")) jvmArgs("-Xdock:name=GlyphKit", "-Dapple.awt.application.name=GlyphKit")
     nativeDistributions {
         targetFormats(TargetFormat.Dmg)
@@ -35,7 +45,7 @@ compose.desktop.application {
         packageVersion = version.toString().takeUnless { it.startsWith("0.") } ?: "1.0.0"
         modules("java.instrument", "java.net.http", "jdk.unsupported")
         macOS {
-            bundleID = "com.glyphkit.window"
+            bundleID = "np.com.manjultamrakar.glyphkit.window"
             iconFile.set(file("icons/glyphkit.icns"))
         }
     }

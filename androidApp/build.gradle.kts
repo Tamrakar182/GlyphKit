@@ -18,10 +18,10 @@ fun signing(key: String, variable: String): String? = signing.getProperty(key) ?
 val keystore = signing("storeFile", "GLYPHKIT_KEYSTORE")
 
 android {
-    namespace = "com.glyphkit.android"
+    namespace = "np.com.manjultamrakar.glyphkit.android"
     compileSdk { version = release(libs.versions.compileSdk.get().toInt()) { minorApiLevel = 1 } }
     defaultConfig {
-        applicationId = "com.glyphkit.android"
+        applicationId = "np.com.manjultamrakar.glyphkit.android"
         minSdk = libs.versions.minSdk.get().toInt()
         targetSdk = libs.versions.compileSdk.get().toInt()
         versionCode = version.toString().split(".").fold(0) { code, part -> code * 100 + part.toInt() }

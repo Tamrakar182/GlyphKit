@@ -2,8 +2,8 @@ plugins { `java-gradle-plugin` }
 
 gradlePlugin {
     plugins.create("glyphkit") {
-        id = "com.glyphkit"
-        implementationClass = "com.glyphkit.gradle.GlyphKitPlugin"
+        id = "np.com.manjultamrakar.glyphkit"
+        implementationClass = "np.com.manjultamrakar.glyphkit.gradle.GlyphKitPlugin"
     }
 }
 

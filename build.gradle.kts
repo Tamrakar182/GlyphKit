@@ -12,7 +12,7 @@ plugins {
 }
 
 allprojects {
-    group = "com.glyphkit"
+    group = "np.com.manjultamrakar.glyphkit"
     version = "0.1.0"
 }
 
@@ -24,6 +24,7 @@ subprojects {
     }
     tasks.withType<Test>().configureEach {
         useJUnitPlatform()
+        jvmArgs("--enable-native-access=ALL-UNNAMED")
         maxParallelForks = (Runtime.getRuntime().availableProcessors() / 4).coerceAtLeast(1)
         testLogging { exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL }
     }

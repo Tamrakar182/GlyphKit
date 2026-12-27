@@ -20,7 +20,7 @@ Checked on an Android 17 emulator with the real agent and simulated lights: pair
 
 **Sealed messages:** everything after the greeting is encrypted, through the cable too. Tested on the computer and the emulator, not yet on the real phone.
 
-**Look:** both apps share one theme after Nothing's own apps (`ui/src/com/glyphkit/ui/Nothing.kt`), with open typefaces close to Nothing's (`licenses/`). Seen on the emulator only.
+**Look:** both apps share one theme after Nothing's own apps (`ui/src/np/com/manjultamrakar/glyphkit/ui/Nothing.kt`), with open typefaces close to Nothing's (`licenses/`). Seen on the emulator only.
 
 Tried with the real tools, on the emulator with simulated lights:
 

@@ -16,5 +16,5 @@ fi
 [ -f androidApp/libs/glyph-matrix-sdk-2.0.aar ] || scripts/fetch-glyph-sdk.sh
 ./gradlew --quiet :androidApp:assembleDebug
 "$adb" -s "$phone" install -r androidApp/build/outputs/apk/debug/androidApp-debug.apk
-"$adb" -s "$phone" shell am start -n com.glyphkit.android/.MainActivity >/dev/null
+"$adb" -s "$phone" shell am start -n np.com.manjultamrakar.glyphkit.android/.MainActivity >/dev/null
 echo "GlyphKit is on the phone. Continue with: glyphkit setup"
