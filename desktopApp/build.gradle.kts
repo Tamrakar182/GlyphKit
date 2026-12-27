@@ -42,7 +42,7 @@ compose.desktop.application {
     nativeDistributions {
         targetFormats(TargetFormat.Dmg)
         packageName = "GlyphKit"
-        packageVersion = version.toString().takeUnless { it.startsWith("0.") } ?: "1.0.0"
+        packageVersion = version.toString().takeUnless { it.startsWith("0.") } ?: providers.gradleProperty("macVersion").get()
         modules("java.instrument", "java.net.http", "jdk.unsupported")
         macOS {
             bundleID = "np.com.manjultamrakar.glyphkit.window"

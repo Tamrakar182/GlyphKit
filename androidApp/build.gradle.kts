@@ -19,11 +19,11 @@ val keystore = signing("storeFile", "GLYPHKIT_KEYSTORE")
 
 android {
     namespace = "np.com.manjultamrakar.glyphkit.android"
-    compileSdk { version = release(libs.versions.compileSdk.get().toInt()) { minorApiLevel = 1 } }
+    compileSdk { version = release(libs.versions.compileSdk.get().toInt()) { minorApiLevel = libs.versions.compileSdkMinor.get().toInt() } }
     defaultConfig {
         applicationId = "np.com.manjultamrakar.glyphkit.android"
         minSdk = libs.versions.minSdk.get().toInt()
-        targetSdk = libs.versions.compileSdk.get().toInt()
+        targetSdk = libs.versions.targetSdk.get().toInt()
         versionCode = version.toString().split(".").fold(0) { code, part -> code * 100 + part.toInt() }
         versionName = version.toString()
     }
@@ -44,8 +44,8 @@ android {
         }
     }
     compileOptions {
-        sourceCompatibility = JavaVersion.VERSION_17
-        targetCompatibility = JavaVersion.VERSION_17
+        sourceCompatibility = JavaVersion.toVersion(libs.versions.java.get())
+        targetCompatibility = JavaVersion.toVersion(libs.versions.java.get())
     }
     sourceSets["main"].kotlin.directories.add(rootDir.resolve("ui/src").path)
     buildFeatures { compose = true; buildConfig = true }

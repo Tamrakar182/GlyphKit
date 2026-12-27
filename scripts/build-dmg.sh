@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 cd "$(dirname "$0")/.."
-version=$(sed -n 's/^ *version = "\(.*\)"$/\1/p' build.gradle.kts)
+version=$(sed -n 's/^versionName=//p' gradle.properties)
 JAVA_HOME=$(scripts/mac-jdk.sh); export JAVA_HOME
 rm -rf build/mac desktopApp/build/compose/binaries/main/dmg
 ./gradlew :desktopApp:test :desktopApp:packageDmg

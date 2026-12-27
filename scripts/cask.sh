@@ -1,7 +1,7 @@
 #!/bin/sh
 set -eu
 cd "$(dirname "$0")/.."
-version=$(sed -n 's/^ *version = "\(.*\)"$/\1/p' build.gradle.kts)
+version=$(sed -n 's/^versionName=//p' gradle.properties)
 dmg=glyphkit-$version-mac-arm64.dmg
 sum=$(gh release view "v$version" --repo Tamrakar182/GlyphKit --json assets --jq ".assets[] | select(.name == \"$dmg\") | .digest | ltrimstr(\"sha256:\")")
 [ -n "$sum" ] || { echo "Release v$version has no $dmg." >&2; exit 1; }

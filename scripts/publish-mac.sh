@@ -2,7 +2,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 repo=Tamrakar182/GlyphKit
-version=$(sed -n 's/^ *version = "\(.*\)"$/\1/p' build.gradle.kts)
+version=$(sed -n 's/^versionName=//p' gradle.properties)
 tag=v$version
 fail() { echo "$1" >&2; exit 1; }
 

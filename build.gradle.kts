@@ -11,16 +11,19 @@ plugins {
     alias(libs.plugins.android.kmp.library) apply false
 }
 
+val releaseVersion = providers.gradleProperty("versionName").get()
+val javaTarget = libs.versions.java.get()
+
 allprojects {
     group = "np.com.manjultamrakar.glyphkit"
-    version = "0.1.0"
+    version = releaseVersion
 }
 
 subprojects {
-    tasks.withType<KotlinJvmCompile>().configureEach { compilerOptions.jvmTarget = JvmTarget.JVM_17 }
+    tasks.withType<KotlinJvmCompile>().configureEach { compilerOptions.jvmTarget = JvmTarget.fromTarget(javaTarget) }
     tasks.withType<JavaCompile>().configureEach {
-        sourceCompatibility = "17"
-        targetCompatibility = "17"
+        sourceCompatibility = javaTarget
+        targetCompatibility = javaTarget
     }
     tasks.withType<Test>().configureEach {
         useJUnitPlatform()

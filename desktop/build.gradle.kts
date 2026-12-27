@@ -10,6 +10,18 @@ application {
     applicationDefaultJvmArgs = listOf("-Djava.awt.headless=true", "-Xmx256m", "-XX:+UseSerialGC", "-XX:TieredStopAtLevel=1", "--enable-native-access=ALL-UNNAMED")
 }
 
+val generateVersion = tasks.register("generateVersion") {
+    val version = project.version.toString()
+    val dir = layout.buildDirectory.dir("generated/version")
+    inputs.property("version", version)
+    outputs.dir(dir)
+    doLast {
+        dir.get().file("Version.kt").asFile.writeText("package np.com.manjultamrakar.glyphkit.desktop\n\nconst val VERSION = \"$version\"\n")
+    }
+}
+
+kotlin { sourceSets.main { kotlin.srcDir(generateVersion) } }
+
 dependencies {
     implementation(projects.core.engine)
     implementation(projects.core.device)

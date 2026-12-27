@@ -2,7 +2,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 tap=Tamrakar182/homebrew-tap
-version=$(sed -n 's/^ *version = "\(.*\)"$/\1/p' build.gradle.kts)
+version=$(sed -n 's/^versionName=//p' gradle.properties)
 scripts/cask.sh
 [[ -z ${TAP_TOKEN:-} ]] || export GH_TOKEN=$TAP_TOKEN
 cd build/homebrew

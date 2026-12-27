@@ -2,6 +2,9 @@
 kotlin = "2.5.0"
 agp = "9.5.3"
 compileSdk = "37"
+compileSdkMinor = "1"
+targetSdk = "37"
+java = "17"
 # Nothing's SDK needs Android 14.
 minSdk = "34"
 compose = "1.13.0"
@@ -38,6 +41,7 @@ ktor-client-okhttp = { module = "io.ktor:ktor-client-okhttp", version.ref = "kto
 ktor-client-websockets = { module = "io.ktor:ktor-client-websockets", version.ref = "ktor" }
 mcp-server = { module = "io.modelcontextprotocol:kotlin-sdk-server", version.ref = "mcp" }
 mcp-client = { module = "io.modelcontextprotocol:kotlin-sdk-client", version.ref = "mcp" }
+junit-bom = { module = "org.junit:junit-bom", version.ref = "junit" }
 junit = { module = "org.junit.jupiter:junit-jupiter", version.ref = "junit" }
 junit-launcher = { module = "org.junit.platform:junit-platform-launcher" }
 slf4j-nop = { module = "org.slf4j:slf4j-nop", version.ref = "slf4j" }

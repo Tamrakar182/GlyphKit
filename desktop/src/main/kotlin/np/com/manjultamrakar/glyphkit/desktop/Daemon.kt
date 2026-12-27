@@ -76,8 +76,6 @@ import np.com.manjultamrakar.glyphkit.observability.diagnostics.DiagnosticExport
 import np.com.manjultamrakar.glyphkit.observability.inspector.EventFilter
 import np.com.manjultamrakar.glyphkit.observability.inspector.Queries
 
-const val VERSION = "0.1.0"
-
 class Daemon(private val home: Home, private val port: Int = DEFAULT_PORT, network: ((Daemon) -> NetworkListener)? = null) : AutoCloseable {
     val observability = LocalObservability(ObservedApp("desktop", "daemon", VERSION, PROTOCOL_VERSION), File(home.directory, "observability"))
     val library = Library(home, observability)

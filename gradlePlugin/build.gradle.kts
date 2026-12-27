@@ -8,7 +8,7 @@ gradlePlugin {
 }
 
 dependencies {
-    testImplementation(platform("org.junit:junit-bom:${libs.versions.junit.get()}"))
+    testImplementation(platform(libs.junit.bom))
     testImplementation(libs.junit)
     testRuntimeOnly(libs.junit.launcher)
 }
