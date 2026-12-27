@@ -1,4 +1,4 @@
-# Builds the Mac window as a DMG. release.yml runs it for every release. By hand:
+# Builds the Mac window as a DMG. Only by hand, because waiting for a Mac runner takes long:
 #   gh workflow run mac-app.yml                  the DMG of main, kept with the run for two weeks
 #   gh workflow run mac-app.yml --ref v0.1.0     also adds it to that release and updates Homebrew
 # scripts/publish-mac.sh does the latter on your own Mac, without the wait.
@@ -6,10 +6,6 @@ name: Mac app
 
 on:
   workflow_dispatch:
-  workflow_call:
-    secrets:
-      TAP_TOKEN:
-        required: true
 
 permissions:
   contents: read

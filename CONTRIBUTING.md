@@ -49,15 +49,15 @@ you do.
 4. Once that is on `main` and CI is green: `git tag v0.2.0 && git push origin v0.2.0`.
 
 The release workflow tests, builds, signs the phone app, makes the GitHub release with the
-changelog's section as its notes, and updates the formula in the Homebrew tap. Then it builds the
-Mac window on a Mac, adds its DMG to the release and updates the cask. If that last part fails or
-waits too long for a Mac, cancel it and do it on your own Mac, in a few minutes:
+changelog's section as its notes, and updates the formula in the Homebrew tap. The Mac window is
+separate. When the release is there, add its DMG and update the cask from your own Mac, in a few
+minutes:
 
 ```
 git switch --detach v0.2.0 && scripts/publish-mac.sh
 ```
 
-Or start it again on GitHub:
+Or on GitHub, which can keep you waiting for a Mac:
 
 ```
 gh workflow run mac-app.yml                 # a DMG of main, to download from the run

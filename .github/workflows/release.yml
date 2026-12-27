@@ -1,4 +1,4 @@
-# Push a tag such as v0.1.0 to release that version, with the Mac window and Homebrew. See "Releasing" in CONTRIBUTING.md.
+# Push a tag such as v0.1.0 to release that version. The Mac window is added by scripts/publish-mac.sh. See "Releasing" in CONTRIBUTING.md.
 name: Release
 
 on:
@@ -77,12 +77,3 @@ jobs:
           file="repos/$TAP/contents/Formula/glyphkit.rb"
           old=$(gh api "$file" --jq .sha 2>/dev/null) || old=
           gh api --method PUT "$file" --silent -f message="glyphkit ${GITHUB_REF_NAME#v}" -f content="$(base64 -w0 build/release/glyphkit.rb)" ${old:+-f sha="$old"}
-
-  mac:
-    name: Mac
-    needs: release
-    permissions:
-      contents: write
-    uses: ./.github/workflows/mac-app.yml
-    secrets:
-      TAP_TOKEN: ${{ secrets.TAP_TOKEN }}
