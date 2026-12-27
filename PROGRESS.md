@@ -1,6 +1,6 @@
 # Progress
 
-Last updated 2026-12-25.
+Last updated 2026-12-27.
 
 ## Done
 
@@ -41,10 +41,11 @@ Tried with the real tools, on the emulator with simulated lights:
 
 ## Open
 
-- **First release:** 0.1.0 came out on 2026-12-25 with the phone app and the Homebrew archive. The formula was copied into the tap by hand, and the workflow updated it by itself for 0.2.0.
+- **Releases:** 0.1.0 came out on 2026-12-25 and 0.2.0 on 2026-12-27, both with the phone app, the Homebrew archive and the DMG. For 0.1.0 the formula was copied into the tap by hand; the workflow updated it by itself for 0.2.0.
 - **Phone app download:** the release has a signed APK. It contains Nothing's SDK, which has no stated licence, so ask Nothing whether it may be passed on.
 - **Shrunk release app:** R8 is on, with Nothing's SDK left whole (`androidApp/proguard-rules.pro`). Pairing, playing and the main screens work on the emulator. On 2026-12-25 a person tried it on a real Phone (2a) and reported that it works.
-- **Mac window as a DMG:** built on the owner's Mac with `scripts/publish-mac.sh`, or by hand with `mac-app.yml`. Not signed or notarised by Apple. The workflow hasn't run yet; `scripts/build-dmg.sh` has, on an Apple silicon Mac. There the app was seen with its own icon in the menu bar, staying there when its window is closed and opening again. Choosing from its menu wasn't tried.
+- **Mac window as a DMG:** built on the owner's Mac with `scripts/publish-mac.sh`, or by hand with `mac-app.yml`. Not signed or notarised by Apple. Both releases have a DMG, and Homebrew's cask is at 0.2.0. The workflow was started once, for 0.1.0, and cancelled before it got a Mac, so it is untested. On an Apple silicon Mac the app was seen with its own icon in the menu bar, staying there when its window is closed and opening again. Choosing from its menu wasn't tried.
+- **Homebrew workflow:** `homebrew.yml` has never been started. The same installation passed on a Mac at GitHub on 2026-12-25, when it was still part of CI.
 - **Antigravity** is written after its documentation and hasn't been tried in the app itself.
 - **Wi-Fi and Tailscale:** `glyphkit network wifi | tailscale | both` lets a paired phone connect without a cable. Wi-Fi works on the real phone (see above). Not tried yet: Tailscale, reconnecting after the phone has slept, and battery use.
 - **On the real phone:** the Patterns, Studio, Analytics and Inspector screens have only been seen on the emulator.
