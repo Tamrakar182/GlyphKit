@@ -78,7 +78,6 @@ import kotlinx.serialization.json.JsonObject
 
 const val VERSION = "0.1.0"
 
-/** The hub on this computer. Tools reach it over local HTTP, the phone over a local WebSocket or through [NetworkListener]. */
 class Daemon(private val home: Home, private val port: Int = DEFAULT_PORT, network: ((Daemon) -> NetworkListener)? = null) : AutoCloseable {
     val observability = LocalObservability(ObservedApp("desktop", "daemon", VERSION, PROTOCOL_VERSION), File(home.directory, "observability"))
     val library = Library(home, observability)
@@ -92,7 +91,6 @@ class Daemon(private val home: Home, private val port: Int = DEFAULT_PORT, netwo
     private val queries = Queries(observability)
     private val startedAt = Instant.now()
 
-    /** Open once `glyphkit quit` asked for it. Whoever started the daemon closes it. */
     val quitting = CountDownLatch(1)
     val toolbox = Toolbox(
         DesignTools(library, player, { home.rules }, observability).tools + DiagnosticTools(observability, phones, player, library, { home.devices.size }, automation::recent, startedAt).tools,
@@ -144,7 +142,6 @@ class Daemon(private val home: Home, private val port: Int = DEFAULT_PORT, netwo
                         call.safely {
                             home.saveNetwork(GlyphJson.decodeFromString<Set<NetworkPath>>(call.receiveText()))
                             network.apply()
-                            // The phone hears about the change when it connects again.
                             phones.connection?.close?.invoke()
                             respond(networkStatus())
                         }
@@ -163,16 +160,11 @@ class Daemon(private val home: Home, private val port: Int = DEFAULT_PORT, netwo
         return this
     }
 
-    /**
-     * Listening only on this computer isn't enough: a web page can send requests to localhost too.
-     * Browsers always name themselves with Origin, and only this user can read the token.
-     */
     private fun refusal(call: ApplicationCall): String? {
         val request = call.request
         if (request.header(HttpHeaders.Origin) != null && request.path() != "/device") return "Not for web pages"
         val host = request.header(HttpHeaders.Host)?.substringBeforeLast(':')
         if (host != "127.0.0.1" && host != "localhost") return "Unknown host"
-        // The phone proves itself with its pairing secret instead.
         if (request.path() == "/device") return null
         val given = request.header(HttpHeaders.Authorization).orEmpty()
         return if (MessageDigest.isEqual(given.toByteArray(), "Bearer ${home.token}".toByteArray())) null else "Missing or wrong token"
@@ -183,7 +175,6 @@ class Daemon(private val home: Home, private val port: Int = DEFAULT_PORT, netwo
         try {
             val compiled = library.compile(body.script?.toString() ?: GlyphScripts.encode(library.require(body.patternId ?: throw Refusal(ErrorCode.PATTERN_NOT_FOUND, "Say what to play"))))
             if (!compiled.ok) throw library.refusal(compiled)
-            // Everything inherited is filled in now, so the phone needs no library.
             val result = player.play(compiled.script!!.copy(extends = null), Origin.CLI, body.priority, root.context)
             root.end(if (result.errorCode != null) SpanStatus.ERROR else if (result.suppressed != null) SpanStatus.SUPPRESSED else SpanStatus.OK, result.errorCode)
             call.respond(result)
@@ -198,7 +189,6 @@ class Daemon(private val home: Home, private val port: Int = DEFAULT_PORT, netwo
         return listOf(Fact("Connection", "${phone.hello.model}, app ${phone.hello.appVersion}", Tone.GOOD), Fact("Through", linkName(phone.path)), Fact("Since", phone.since.toString()), Fact("Protocol", "version $PROTOCOL_VERSION"))
     }
 
-    /** Everything worth sending with a bug report, redacted, for a person to read first. */
     private suspend fun bundle(): Map<String, String> {
         val phone = phones.phoneState()
         val environment = mapOf(

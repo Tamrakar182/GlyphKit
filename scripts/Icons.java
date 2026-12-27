@@ -5,26 +5,16 @@ import java.nio.file.*;
 import java.util.Comparator;
 import javax.imageio.ImageIO;
 
-/**
- * Draws the Mac window's icon and the README's from the same shapes as the phone app's ic_launcher_foreground.xml:
- *
- *     java scripts/Icons.java
- *
- * Needs a Mac, whose iconutil makes the .icns file. The menu bar uses the phone app's ic_glyph.xml as it is.
- */
 public class Icons {
-    // On the phone icon's grid of 108, of which the middle 72 show.
     static final double X = 54, Y = 55.5, RING = 26.62;
 
     static Shape circle(double radius) { return new Ellipse2D.Double(X - radius, Y - radius, 2 * radius, 2 * radius); }
 
-    /** The light on the ring from one point to another. */
     static Shape light(double fromX, double fromY, double toX, double toY) {
         double start = Math.toDegrees(Math.atan2(Y - fromY, fromX - X)), end = Math.toDegrees(Math.atan2(Y - toY, toX - X));
         return new Arc2D.Double(X - RING, Y - RING, 2 * RING, 2 * RING, start, Math.IEEEremainder(end - start, 360), Arc2D.OPEN);
     }
 
-    /** A rounded square with the margin that macOS expects. */
     static BufferedImage tile(int size) {
         var image = new BufferedImage(size, size, BufferedImage.TYPE_INT_ARGB);
         var g = image.createGraphics();

@@ -15,20 +15,17 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
 
-/** What an agent reads about an argument. */
 @OptIn(ExperimentalSerializationApi::class)
 @SerialInfo
 @Target(AnnotationTarget.PROPERTY)
 annotation class About(val text: String)
 
-/** JSON Schema written from the classes that read the JSON, so the two can't disagree. */
 @OptIn(ExperimentalSerializationApi::class)
 class Schema {
     private val definitions = LinkedHashMap<String, JsonObject?>()
 
     fun definitions() = JsonObject(definitions.mapValues { it.value!! })
 
-    /** Properties and required names of [descriptor], for a tool's arguments. */
     fun properties(descriptor: SerialDescriptor): Pair<JsonObject, List<String>> {
         val names = descriptor.elementNames.toList()
         val properties = names.withIndex().associate { (i, name) ->
@@ -66,7 +63,6 @@ class Schema {
             kind == StructureKind.CLASS -> {
                 val short = name.substringAfterLast('.')
                 if (short !in definitions) {
-                    // Set first, because a track can hold tracks.
                     definitions[short] = null
                     val (properties, required) = properties(descriptor)
                     definitions[short] = buildJsonObject {

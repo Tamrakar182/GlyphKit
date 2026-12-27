@@ -15,7 +15,6 @@ import kotlin.math.ln
 import kotlin.math.pow
 import kotlinx.serialization.Serializable
 
-/** Totals of one series over a period. Percentiles are approximate, within about 10%. */
 @Serializable
 data class Aggregate(
     var count: Long = 0,
@@ -36,7 +35,6 @@ data class Aggregate(
         if (histogram) buckets.merge(bucketOf(value), 1L, Long::plus)
     }
 
-    /** [later] must cover a later period, so that its last value wins. */
     fun merge(later: Aggregate) {
         if (later.count == 0L) return
         count += later.count
@@ -59,7 +57,6 @@ data class Aggregate(
     }
 
     companion object {
-        /** Four buckets per doubling. */
         private val GROWTH = 2.0.pow(0.25)
         private fun bucketOf(value: Double) = if (value <= 1e-6) -80 else floor(ln(value) / ln(GROWTH)).toInt()
     }
@@ -71,10 +68,6 @@ data class SeriesKey(val name: String, val label: String = "")
 @Serializable
 data class SeriesPoint(val start: Long, val key: SeriesKey, val value: Aggregate)
 
-/**
- * Totals per hour, kept for the retention period, plus per-minute totals for the last two hours.
- * Hours follow the local time zone, so "today" is right in zones with 30 or 45 minute offsets.
- */
 class AggregateStore(private val directory: File?, private val zone: ZoneId = ZoneId.systemDefault()) {
     private val hours = sortedMapOf<Long, MutableMap<SeriesKey, Aggregate>>()
     private val minutes = sortedMapOf<Long, MutableMap<SeriesKey, Aggregate>>()
@@ -92,7 +85,6 @@ class AggregateStore(private val directory: File?, private val zone: ZoneId = Zo
         Unit
     }
 
-    /** Adds totals made elsewhere, such as on the phone. */
     fun add(point: SeriesPoint) = synchronized(this) {
         val at = Instant.ofEpochMilli(point.start)
         hours.getOrPut(align(at, HOUR), ::mutableMapOf).getOrPut(point.key, ::Aggregate).merge(point.value)
@@ -106,7 +98,6 @@ class AggregateStore(private val directory: File?, private val zone: ZoneId = Zo
         return Math.floorDiv(at.toEpochMilli() + offset, size) * size - offset
     }
 
-    /** Points for [name], one per period, with labels kept apart. */
     fun series(name: String, window: TimeWindow, label: String? = null): List<SeriesPoint> = synchronized(this) {
         val fine = window.to.toEpochMilli() - window.from.toEpochMilli() <= HOUR
         val size = if (fine) MINUTE else HOUR
@@ -137,7 +128,6 @@ class AggregateStore(private val directory: File?, private val zone: ZoneId = Zo
             val points = runCatching { GlyphJson.decodeFromString<List<SeriesPoint>>(file.readText()) }.getOrNull() ?: continue
             restore(points, hours)
         }
-        // Without these, "the last hour" would be empty after every restart.
         val oldest = System.currentTimeMillis() - 2 * HOUR
         recentFile?.let { runCatching { GlyphJson.decodeFromString<List<SeriesPoint>>(it.readText()) }.getOrNull() }?.let { points -> restore(points.filter { it.start >= oldest }, minutes) }
     }
@@ -183,10 +173,8 @@ class AggregateStore(private val directory: File?, private val zone: ZoneId = Zo
 
 class DefaultMetrics(private val store: AggregateStore) : MetricsCollector {
     private val outbox = HashMap<SeriesKey, Aggregate>()
-    /** While true, totals are also kept for [take]. */
     @Volatile var forwarding = false
 
-    /** What was measured since the last call, for the paired computer. */
     fun take(now: Long = System.currentTimeMillis()): List<SeriesPoint> = synchronized(outbox) {
         outbox.map { SeriesPoint(now, it.key, it.value) }.also { outbox.clear() }
     }
@@ -198,7 +186,6 @@ class DefaultMetrics(private val store: AggregateStore) : MetricsCollector {
     private fun add(metric: Metric, value: Double, label: String) {
         if (!value.isFinite()) return
         runCatching { store.add(metric.name, label, value, metric.kind == MetricKind.HISTOGRAM) }
-        // Both ends count the messages between them, so the phone keeps its own count of those.
         if (forwarding && !metric.name.startsWith("TRANSPORT")) synchronized(outbox) { outbox.getOrPut(SeriesKey(metric.name, label), ::Aggregate).add(value, metric.kind == MetricKind.HISTOGRAM) }
     }
 }

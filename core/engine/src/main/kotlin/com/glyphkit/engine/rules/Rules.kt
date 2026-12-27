@@ -10,29 +10,22 @@ import java.time.Instant
 import java.time.ZoneId
 import kotlinx.serialization.Serializable
 
-/** Something that happened in a tool, in the one form every integration is turned into. */
 @Serializable
 data class Activity(
     val id: String = Ids.shortId(),
     val type: EventType,
-    /** The integration, such as `claude-code`, `codex` or `gradle`. */
     val source: String,
-    /** A name the user chose or a hash, never a path. */
     val project: String? = null,
     val sessionId: String? = null,
-    /** One build, or one subagent. */
     val taskId: String? = null,
     val at: Timestamp = Instant.now(),
     val durationMs: Long? = null,
     val inputs: Map<RuntimeInput, Double> = emptyMap(),
-    /** Only keys that [EventType.properties] lists are kept. */
     val properties: Map<String, String> = emptyMap(),
 ) {
-    /** Ties the start of something to its end. */
     val subject: String get() = "$source/${sessionId ?: taskId ?: project ?: "-"}"
 }
 
-/** "When this happens, play that." An empty condition matches everything. */
 @Serializable
 data class Rule(
     val id: String,
@@ -44,10 +37,8 @@ data class Rule(
     val project: String? = null,
     val minDurationMs: Long? = null,
     val maxDurationMs: Long? = null,
-    /** Shortest time between two plays of this rule for the same project. */
     val cooldownMs: Long = 0,
     val priority: Priority = Priority.NORMAL,
-    /** Ends a repeating pattern when one of these happens to the same session or task. */
     val until: Set<EventType> = emptySet(),
     val author: String = "user",
 ) {
@@ -61,7 +52,6 @@ data class Rule(
     )
 }
 
-/** The part of a rule a person can change. What it is about stays. */
 @Serializable
 data class RuleSettings(
     val enabled: Boolean, val patternId: String, val source: String? = null, val project: String? = null,
@@ -71,10 +61,8 @@ data class RuleSettings(
 @Serializable
 enum class RuleOutcome {
     MATCHED,
-    /** It is about something else. */
     NOT_APPLICABLE,
     SUPPRESSED_DISABLED, SUPPRESSED_DURATION_THRESHOLD, SUPPRESSED_QUIET_HOURS, SUPPRESSED_COOLDOWN,
-    /** It matched too, but another rule was a better fit. */
     OUTRANKED,
 }
 
@@ -95,7 +83,6 @@ data class RuleDecision(
     val traceId: String? = null,
 )
 
-/** Works out which rule answers an activity, and keeps the reasons. Safe to call from any thread. */
 class RuleEngine(
     private val rules: () -> List<Rule>,
     private val quietHours: () -> QuietHours = { QuietHours() },
@@ -123,7 +110,6 @@ class RuleEngine(
     private fun evaluate(rule: Rule, activity: Activity, now: Instant): RuleEvaluation {
         val conditions = mutableListOf<ConditionResult>()
         var outcome = RuleOutcome.MATCHED
-        // The first failure names the outcome; the rest are still checked so all reasons are visible.
         fun check(condition: String, passed: Boolean, actual: Any?, otherwise: RuleOutcome) {
             conditions += ConditionResult(condition, passed, actual?.toString())
             if (!passed && outcome == RuleOutcome.MATCHED) outcome = otherwise
@@ -132,7 +118,6 @@ class RuleEngine(
         rule.source?.let { check("Source equals $it", it.equals(activity.source, true), activity.source, RuleOutcome.NOT_APPLICABLE) }
         rule.project?.let { check("Project equals $it", it == activity.project, activity.project, RuleOutcome.NOT_APPLICABLE) }
         check("Rule is switched on", rule.enabled, rule.enabled, RuleOutcome.SUPPRESSED_DISABLED)
-        // An unknown duration fails: a rule about long builds shouldn't fire on a guess.
         rule.minDurationMs?.let { check("Duration is at least ${seconds(it)}", (activity.durationMs ?: -1) >= it, activity.durationMs?.let(::seconds) ?: "unknown", RuleOutcome.SUPPRESSED_DURATION_THRESHOLD) }
         rule.maxDurationMs?.let { check("Duration is at most ${seconds(it)}", activity.durationMs != null && activity.durationMs <= it, activity.durationMs?.let(::seconds) ?: "unknown", RuleOutcome.SUPPRESSED_DURATION_THRESHOLD) }
         val time = now.atZone(zone()).toLocalTime()
@@ -147,17 +132,14 @@ class RuleEngine(
     private fun seconds(ms: Long) = if (ms % 1000 == 0L) "${ms / 1000} s" else "%.1f s".format(java.util.Locale.ROOT, ms / 1000.0)
 }
 
-/** What marks the end of something that lasts. Empty for events that are over at once. */
 fun endsOf(type: EventType): Set<EventType> = when (type) {
     EventType.AGENT_TURN_STARTED -> setOf(EventType.AGENT_TURN_COMPLETED, EventType.AGENT_TURN_FAILED, EventType.AGENT_TURN_INTERRUPTED, EventType.AGENT_SESSION_COMPLETED)
     EventType.BUILD_STARTED -> setOf(EventType.BUILD_SUCCEEDED, EventType.BUILD_FAILED, EventType.BUILD_CANCELLED)
     else -> emptySet()
 }
 
-/** Whether tools say how long it took. A shortest length on any other event would silence the rule. */
 fun reportsDuration(type: EventType): Boolean = type in setOf(EventType.AGENT_TURN_COMPLETED, EventType.AGENT_SESSION_COMPLETED, EventType.BUILD_SUCCEEDED, EventType.BUILD_FAILED, EventType.BUILD_CANCELLED)
 
-/** What a new installation starts with. */
 object DefaultRules {
     val all: List<Rule> = listOf(
         Rule("agent-working", "Agent is working", setOf(EventType.AGENT_TURN_STARTED), "agent-activity", priority = Priority.LOW,

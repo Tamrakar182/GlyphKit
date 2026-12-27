@@ -40,11 +40,9 @@ data class TraceSummary(
     val spans: Int,
     val nodes: List<String>,
     val status: SpanStatus,
-    /** Of the root span, on its own clock. */
     val durationMs: Double,
 )
 
-/** Local search over the recent records. Results are newest first and never longer than the limit. */
 class Queries(private val source: LocalObservability) {
     fun logs(filter: LogFilter = LogFilter(), limit: Int = 200): List<LogRecord> = source.logs.snapshot().asReversed().asSequence()
         .filter { filter.window == null || it.timestamp in filter.window }
@@ -67,7 +65,6 @@ class Queries(private val source: LocalObservability) {
         .filter { filter.text == null || it.type.name.contains(filter.text, true) || it.properties.values.any { value -> value.contains(filter.text, true) } }
         .take(limit).toList()
 
-    /** Parents come before their children; siblings are in start order. */
     fun trace(traceId: String): List<SpanRecord> {
         val spans = source.spans.snapshot().filter { it.traceId == traceId }.sortedBy { it.start }
         val ids = spans.mapTo(HashSet()) { it.spanId }

@@ -3,7 +3,6 @@ package com.glyphkit.desktop
 import java.io.File
 import java.util.concurrent.TimeUnit
 
-/** Lets a phone on USB reach the daemon at its own 127.0.0.1. */
 object Adb {
     private val program: String? by lazy {
         val name = if (System.getProperty("os.name").startsWith("Windows")) "adb.exe" else "adb"
@@ -16,7 +15,6 @@ object Adb {
 
     private fun run(vararg arguments: String): String? = runCatching {
         val process = ProcessBuilder(listOf(program!!) + arguments).redirectErrorStream(true).start()
-        // Read before waiting, or a full pipe would block adb.
         val output = process.inputStream.bufferedReader().readText()
         if (process.waitFor(10, TimeUnit.SECONDS) && process.exitValue() == 0) output else null
     }.getOrNull()
@@ -25,6 +23,5 @@ object Adb {
 
     fun hasApp(phone: String) = run("-s", phone, "shell", "pm", "path", "com.glyphkit.android")?.contains("package:") == true
 
-    /** Returns the phones that can now reach [port]. */
     fun connect(port: Int): List<String> = phones().filter { run("-s", it, "reverse", "tcp:$port", "tcp:$port") != null }
 }

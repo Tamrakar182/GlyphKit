@@ -1,6 +1,4 @@
 #!/bin/sh
-# Builds the phone app and installs it on the phone that is plugged in.
-#   scripts/install-phone.sh [serial]    the serial, from adb devices, if several are
 set -eu
 cd "$(dirname "$0")/.."
 sdk=${ANDROID_HOME:-${ANDROID_SDK_ROOT:-$HOME/Library/Android/sdk}}
@@ -9,7 +7,6 @@ adb=$(command -v adb || echo "$sdk/platform-tools/adb")
 
 phone=${1:-}
 if [ -z "$phone" ]; then
-    # The Phone (2a) calls itself A142. The Plus version adds a letter.
     for each in $("$adb" devices | sed -n 's/	device$//p'); do
         case $("$adb" -s "$each" shell getprop ro.product.model </dev/null | tr -d '\r') in A142*) phone=$each; break ;; esac
     done

@@ -24,10 +24,6 @@ class LocalCrashReporter internal constructor(private val owner: LocalObservabil
 
     override fun breadcrumb(message: String) = breadcrumbs.add("${Instant.now()} ${owner.redaction.text(message)}")
 
-    /**
-     * Records uncaught exceptions, then hands them to the handler that was there before, so the
-     * platform still shows its dialog, prints the stack and ends the process.
-     */
     fun install() {
         val previous = Thread.getDefaultUncaughtExceptionHandler()
         Thread.setDefaultUncaughtExceptionHandler { thread, error ->
@@ -45,7 +41,6 @@ class LocalCrashReporter internal constructor(private val owner: LocalObservabil
         }
     }
 
-    /** Reports, once, that the previous run ended in a crash. */
     fun reportRecovery(): Boolean {
         val file = marker ?: return false
         if (!file.exists()) return false
@@ -76,7 +71,6 @@ class LocalCrashReporter internal constructor(private val owner: LocalObservabil
         appVersion = owner.app.version,
     )
 
-    /** Adds a report made elsewhere, such as an Android exit reason. */
     fun add(report: CrashReport) {
         inMemory.add(report)
         owner.writer.submit { save(report) }
@@ -88,7 +82,6 @@ class LocalCrashReporter internal constructor(private val owner: LocalObservabil
         owner.remote.crash(report)
     }
 
-    /** Newest first. */
     fun list(): List<CrashReport> {
         val stored = directory?.listFiles { file -> file.extension == "json" }.orEmpty()
             .sortedByDescending { it.name }.take(200)

@@ -10,7 +10,6 @@ import kotlinx.serialization.encoding.Decoder
 import kotlinx.serialization.encoding.Encoder
 import kotlinx.serialization.json.Json
 
-/** Shared JSON settings: tolerant when reading, compact when writing. */
 val GlyphJson: Json = Json {
     ignoreUnknownKeys = true
     explicitNulls = false
@@ -42,7 +41,6 @@ object Ids {
     fun secret() = hex(32)
 }
 
-/** Identifies a position in a trace. Its text form is the W3C `traceparent` header. */
 @Serializable
 data class TraceContext(val traceId: String, val spanId: String) {
     fun toTraceparent() = "00-$traceId-$spanId-01"
@@ -70,7 +68,6 @@ data class ExceptionInfo(val type: String, val message: String?, val stack: List
 data class LogRecord(
     val id: String,
     val timestamp: Timestamp,
-    /** Comparable only with other records from the same [node] and process. */
     val monotonicNanos: Long,
     val node: String,
     val component: String,
@@ -100,11 +97,9 @@ data class SpanRecord(
     val parentSpanId: String? = null,
     val name: String,
     val component: String,
-    /** Which machine's clock produced [start] and [end]. Never subtract timestamps across nodes. */
     val node: String,
     val start: Timestamp,
     val end: Timestamp,
-    /** From the monotonic clock, so it stays right when the wall clock is adjusted. */
     val durationNanos: Long,
     val status: SpanStatus,
     val errorCode: ErrorCode? = null,
@@ -122,7 +117,6 @@ data class AnalyticsEvent(
     val timestamp: Timestamp,
     val node: String,
     val source: String? = null,
-    /** A name the user chose or a hash, never a path. */
     val project: String? = null,
     val sessionId: String? = null,
     val taskId: String? = null,

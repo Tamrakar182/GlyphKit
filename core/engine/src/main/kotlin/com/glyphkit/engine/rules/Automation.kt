@@ -14,14 +14,12 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
-/** Gets things to a phone, or in tests straight to an engine. Returns the problem, or null. */
 interface Dispatcher {
     suspend fun play(request: PlayRequest): ErrorCode?
     suspend fun finish(key: String, trace: TraceContext?): ErrorCode?
     suspend fun update(key: String, inputs: Map<RuntimeInput, Double>): ErrorCode?
 }
 
-/** Takes an activity from arrival to a request for the phone, leaving one trace behind. */
 class Automation(
     private val observability: Observability,
     private val engine: RuleEngine,
@@ -30,12 +28,10 @@ class Automation(
 ) {
     private val log = observability.logger("rules")
     private val order = Mutex()
-    /** Repeating patterns we started: play key to rule and subject. */
     private val running = LinkedHashMap<String, Pair<Rule, String>>()
     private val subagents = HashMap<String, MutableSet<String>>()
     private val decisions = ArrayDeque<RuleDecision>()
 
-    /** Newest first. */
     fun recent(): List<RuleDecision> = synchronized(decisions) { decisions.toList() }
 
     suspend fun handle(activity: Activity, parent: TraceContext? = null): RuleDecision = order.withLock {
@@ -71,7 +67,6 @@ class Automation(
 
     private suspend fun play(rule: Rule, activity: Activity, inputs: Map<RuntimeInput, Double>, trace: TraceContext, context: EventContext): ErrorCode? {
         val span = observability.tracer.start("Pattern selected", trace, mapOf("ruleId" to rule.id, "patternId" to rule.patternId))
-        // A rule with an end shows something that lasts, so its pattern goes on until then.
         val script = pattern(rule.patternId)?.let { if (rule.until.isEmpty()) it else it.copy(repeatCount = 0) }
         if (script == null) {
             span.end(SpanStatus.ERROR, ErrorCode.PATTERN_NOT_FOUND)

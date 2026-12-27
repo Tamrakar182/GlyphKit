@@ -46,12 +46,10 @@ import kotlinx.coroutines.launch
 
 private fun words(name: String) = name.lowercase().replace('_', ' ').replaceFirstChar(Char::uppercase)
 
-/** Edits any pattern track by track, with the result always playing at the top. */
 @Composable
 fun StudioScreen(app: GlyphApplication, id: String, insets: PaddingValues, back: () -> Unit) {
     val original = remember { app.client.library.value.items.firstOrNull { it.id == id }?.script ?: BuiltInPatterns.byId[id] }
     if (original == null) return Column(Modifier.padding(insets)) { Heading("Studio", back, "This pattern isn't here any more.") }
-    // As text, so unsaved work survives rotation and process death.
     var text by rememberSaveable { mutableStateOf(GlyphJson.encodeToString(original)) }
     var earlier by remember { mutableStateOf(listOf<String>()) }
     val script = remember(text) { GlyphJson.decodeFromString<GlyphScript>(text) }
@@ -106,7 +104,6 @@ fun StudioScreen(app: GlyphApplication, id: String, insets: PaddingValues, back:
 private fun TrackEditor(track: Track, script: GlyphScript, change: (Track) -> Unit) {
     val targets = (listOf("ALL", "ARC", "A", "B", "A,B", "C1-C12", "C13-C24") + script.groups.keys + track.target).distinct()
     val effect = track.effect ?: return
-    // Keyframes need their own list, which isn't edited here.
     val effects = Effect.entries.filter { (it == Effect.KEYFRAMES) == (effect == Effect.KEYFRAMES) }
     Choice("Lights", targets, track.target, { when (it) { "ALL" -> "All"; "ARC" -> "Arc"; else -> it } }) { change(track.copy(target = it)) }
     Choice("Effect", effects, effect, { words(it.name) }) { change(track.copy(effect = it)) }
@@ -124,7 +121,6 @@ private fun TrackEditor(track: Track, script: GlyphScript, change: (Track) -> Un
     Choice("Mix with tracks above", Blend.entries, track.blend, { words(it.name) }) { change(track.copy(blend = it)) }
 }
 
-/** Reports once per drag, so undo steps are whole changes. */
 @Composable
 private fun Amount(label: String, value: Float, range: ClosedFloatingPointRange<Float>, format: String, done: (Float) -> Unit) {
     var now by remember(value) { mutableStateOf(value) }

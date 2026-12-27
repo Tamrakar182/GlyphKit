@@ -21,7 +21,6 @@ import org.gradle.tooling.events.OperationCompletionListener;
 import org.gradle.tooling.events.task.TaskFinishEvent;
 import org.gradle.tooling.events.task.TaskSuccessResult;
 
-/** Lives for one build. A problem in here must never become a problem of the build. */
 public abstract class BuildReporter implements BuildService<BuildReporter.Parameters>, OperationCompletionListener {
     public interface Parameters extends BuildServiceParameters {
         Property<String> getRoot();
@@ -32,7 +31,6 @@ public abstract class BuildReporter implements BuildService<BuildReporter.Parame
     private final String id = UUID.randomUUID().toString();
     private final long startedAt;
     private final AtomicInteger tasks = new AtomicInteger();
-    /** Tasks that did something, unlike those that were up to date. */
     private final Set<String> ran = ConcurrentHashMap.newKeySet();
 
     public BuildReporter() {
@@ -69,7 +67,6 @@ public abstract class BuildReporter implements BuildService<BuildReporter.Parame
         send(body.toString());
     }
 
-    /** Passed, failed and skipped, from the heads of the result files. */
     private static long[] read(File directory) {
         long tests = 0, failed = 0, skipped = 0;
         File[] files = directory.listFiles((folder, name) -> name.endsWith(".xml"));
@@ -89,7 +86,6 @@ public abstract class BuildReporter implements BuildService<BuildReporter.Parame
                     }
                 }
             } catch (Exception ignored) {
-                // One unreadable file only makes the count smaller.
             }
         }
         return new long[] {Math.max(0, tests - failed - skipped), failed, skipped};
@@ -111,7 +107,6 @@ public abstract class BuildReporter implements BuildService<BuildReporter.Parame
             connection.getResponseCode();
             connection.disconnect();
         } catch (Exception ignored) {
-            // The desktop agent isn't running, and the build doesn't care.
         }
     }
 

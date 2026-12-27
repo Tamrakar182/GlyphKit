@@ -60,7 +60,6 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonObject
 
-/** A message for the person at the terminal, not a crash. */
 private open class Stop(message: String) : Exception(message)
 private class NotRunning : Stop("The desktop agent isn't running. Start it with glyphkit start.")
 
@@ -80,7 +79,6 @@ fun main(arguments: Array<String>) {
 private class Cli(private val home: Home, private val port: Int) {
     fun run(arguments: List<String>) {
         val rest = arguments.drop(1)
-        // Asking a command for help must never run it.
         if (rest.firstOrNull() in setOf("--help", "-h")) return print(Commands.help(arguments.first()) ?: throw Stop(unknown(arguments.first())))
         when (arguments.firstOrNull()) {
             "setup" -> setup(rest)
@@ -132,16 +130,13 @@ private class Cli(private val home: Home, private val port: Int) {
         println("The desktop agent is listening on 127.0.0.1:$port. Press Ctrl+C to stop it.")
         if (home.devices.isEmpty()) println("No phone is paired yet. Run glyphkit pair in another window.")
         while (!daemon.quitting.await(10, TimeUnit.SECONDS)) {
-            // Replugging the cable loses the route, so it is set up again while no phone is there.
             if (System.getenv("GLYPHKIT_NO_ADB") == null && Adb.available && home.devices.isNotEmpty() && daemon.phones.connection == null) Adb.connect(port)
         }
-        // The answer to the request that asked for this still has to go out.
         Thread.sleep(200)
     }
 
     private fun running(): DaemonStatus? = try { status0() } catch (_: NotRunning) { null }
 
-    /** Homebrew installed this copy and looks after the usual desktop agent, also after a restart of the computer. */
     private val homebrew = System.getenv("GLYPHKIT_INSTALL") != null && System.getenv("GLYPHKIT_HOME") == null && System.getenv("GLYPHKIT_PORT") == null
 
     private fun start() {
@@ -150,7 +145,6 @@ private class Cli(private val home: Home, private val port: Int) {
         if (homebrew) {
             Setup.output(listOf("brew", "services", "restart", "glyphkit")) ?: throw Stop("Homebrew couldn't start it. Run brew services restart glyphkit to see why, or glyphkit daemon to run it in this window.")
         } else {
-            // Ctrl+C or closing this window later must not reach it.
             ProcessBuilder("sh", "-c", "trap '' INT HUP; exec \"\$0\" daemon", "${Setup.installedAt}/bin/glyphkit").redirectInput(File("/dev/null")).redirectOutput(log).redirectErrorStream(true).start()
         }
         repeat(75) {
@@ -167,11 +161,8 @@ private class Cli(private val home: Home, private val port: Int) {
         throw Stop("The desktop agent is still stopping. Check with glyphkit status.")
     }
 
-    // Setting up
-
     private val terminal: Boolean by lazy {
         val console = System.console() ?: return@lazy false
-        // Since Java 22 there is a console without a terminal too, and it can say so.
         runCatching { console.javaClass.getMethod("isTerminal").apply { isAccessible = true }.invoke(console) as Boolean }.getOrDefault(true)
     }
     private fun bold(text: String) = if (terminal && System.getenv("NO_COLOR") == null) "\u001b[1m$text\u001b[0m" else text
@@ -221,7 +212,6 @@ private class Cli(private val home: Home, private val port: Int) {
         else println(if (remove) "${tool.label} is disconnected." else "${tool.label} is connected. ${setup.afterwards(tool)}")
     }
 
-    /** Everything from nothing to a pattern on the phone. Run again, it only asks about what is left. */
     private fun guide() {
         if (!terminal) throw Stop("glyphkit setup asks questions, so run it in a terminal. To connect one tool without questions: glyphkit setup <${Tool.entries.joinToString(" | ") { it.id }}> --yes")
         println(bold("1. The desktop agent"))
@@ -263,7 +253,6 @@ private class Cli(private val home: Home, private val port: Int) {
         } catch (stop: Stop) { println(stop.message) }
     }
 
-    /** Changing the network makes the phone connect again, which takes a moment. */
     private fun waitForPhone(): PhoneStatus? {
         repeat(10) { status0().let { status -> status.phone?.let { return it }; if (status.pairedPhones == 0) return null }; Thread.sleep(500) }
         return null
@@ -450,13 +439,11 @@ private class Cli(private val home: Home, private val port: Int) {
             val status = if (span.status == SpanStatus.OK) "" else "  ${span.status}${span.errorCode?.let { " $it" } ?: ""}"
             println("${span.node.padEnd(8)}${"%9.1f ms".format(span.durationMs)}  ${"  ".repeat(depth)}${span.name}$status")
         }
-        // The two clocks aren't in step, so no total across them is shown.
         if (spans.map { it.node }.distinct().size > 1) println("Times are per step, each on its own device's clock.")
     }
 
     private fun mcp(rest: List<String>) {
         if (rest.isEmpty()) return runBlocking {
-            // The list is the same whether or not the agent is running, so tools never seem to vanish.
             val observability = LocalObservability(ObservedApp("desktop", "mcp", VERSION, PROTOCOL_VERSION), null)
             val library = Library(home, observability)
             val phones = Phones(home, library, observability)
@@ -493,7 +480,6 @@ private class Cli(private val home: Home, private val port: Int) {
         val engine = GlyphEngine(observability, SimulatedGlyph(keepFrames = 0), DeviceProfile.PHONE_2A, scope, onReport = { reports.tryEmit(it) })
         engine.start()
         val client = PhoneClient(observability, engine, reports, store, "Simulated Phone (2a)", VERSION, scope, port)
-        // On the same computer and as the same user, the token already proves what the code would.
         val error = if (store.pairing == null) client.pair(post<PairingCode>("/pair").code) else null
         if (error != null) throw Stop("Couldn't pair: $error. ${error.hint}")
         client.start()

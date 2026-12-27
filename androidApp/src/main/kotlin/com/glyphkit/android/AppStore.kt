@@ -7,7 +7,6 @@ import com.glyphkit.engine.playback.PlaybackSettings
 import com.glyphkit.observability.api.GlyphJson
 import com.glyphkit.observability.api.Ids
 
-/** Kept in the app's private storage and, as backups are off, only there. */
 class AppStore(context: Context) : PairingStore {
     private val preferences = context.getSharedPreferences("glyphkit", Context.MODE_PRIVATE)
 

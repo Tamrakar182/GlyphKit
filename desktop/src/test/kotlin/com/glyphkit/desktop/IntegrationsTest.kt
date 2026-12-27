@@ -64,7 +64,6 @@ class IntegrationsTest {
         assertEquals("Garden app", projects.name(ProjectBody(inner.path, "Garden app")).name); assertEquals("Garden app", Projects(Home(rig.directory)).alias(root.path)); root.deleteRecursively()
     }
 
-    /** The script itself, as Claude Code or Codex would run it. */
     @Test fun `the hook script plays the lights, ends them and never says a word`() = runBlocking<Unit> {
         rig.connect()
         fun run(event: String, port: Int = rig.port, home: String = rig.directory.path) {

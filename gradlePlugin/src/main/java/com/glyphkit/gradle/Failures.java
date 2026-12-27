@@ -3,13 +3,11 @@ package com.glyphkit.gradle;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-/** Sorts a failure into a kind. Its message stays here, because it can quote source code. */
 final class Failures {
     private static final Pattern TASK = Pattern.compile("task '([^']+)'");
 
     private Failures() {}
 
-    /** "KIND taskName", where the name has no module in front and may be missing. */
     static String describe(Throwable failure) {
         String task = "";
         StringBuilder text = new StringBuilder();

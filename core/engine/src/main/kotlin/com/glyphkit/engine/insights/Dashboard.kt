@@ -18,15 +18,12 @@ import java.time.LocalDate
 import java.time.ZoneId
 import kotlinx.serialization.Serializable
 
-/** A share of something, or null in the dashboard when nothing was counted. 0 of 0 isn't 100%. */
 @Serializable data class Ratio(val good: Long, val total: Long) { val percent: Double get() = 100.0 * good / total }
 @Serializable data class NamedCount(val name: String, val count: Long, val detail: String? = null)
 @Serializable data class Point(val at: Timestamp, val value: Double, val second: Double? = null)
-/** [day] is a local date; [counts] has one number per hour. */
 @Serializable data class DayActivity(val day: String, val counts: List<Long>)
 @Serializable data class BuildPoint(val at: Timestamp, val seconds: Double, val succeeded: Boolean, val project: String? = null, val traceId: String? = null, val note: String? = null)
 @Serializable data class Stretch(val source: String, val project: String? = null, val start: Timestamp, val end: Timestamp, val outcome: EventType, val traceId: String? = null)
-/** A problem with a way to look closer. */
 @Serializable data class Incident(val at: Timestamp, val title: String, val detail: String? = null, val traceId: String? = null)
 @Serializable data class ToolUse(val name: String, val calls: Long, val failures: Long, val typicalMs: Double?)
 
@@ -48,7 +45,6 @@ data class GlyphUsage(val patterns: List<NamedCount>, val activeSeconds: Double,
 
 @Serializable
 data class SystemHealth(
-    /** Typical and slow (95th percentile) round trip. */
     val latency: List<Point>, val hardwareErrors: List<NamedCount>, val connections: List<Incident>, val sessions: Ratio? = null, val memory: Map<String, List<Point>>,
     val crashes: List<Incident>, val errors: List<Incident>, val dropped: Long, val duplicates: Long, val rejected: Long, val skippedFrames: Ratio? = null,
 )
@@ -58,7 +54,6 @@ data class McpActivity(
     val calls: List<Point>, val tools: List<ToolUse>, val success: Ratio? = null, val clients: List<NamedCount>, val patterns: Long, val rules: List<String>, val previews: List<Incident>, val failures: List<Incident>,
 )
 
-/** Everything the Analytics screens show. Lists built from single events reach back seven days at most; totals reach back ninety. */
 @Serializable
 data class Dashboard(
     val range: TimeRange, val at: Timestamp, val local: Boolean, val overview: Overview, val activity: DeveloperActivity, val glyph: GlyphUsage, val health: SystemHealth, val mcp: McpActivity,
@@ -119,7 +114,6 @@ class DashboardBuilder(
     private fun incident(event: AnalyticsEvent) = Incident(event.timestamp, event.type.name, listOfNotNull(event.errorCode?.name, event.source, event.properties["reason"], event.properties["failedTask"], event.properties["patternId"], event.properties["tool"]).joinToString(", ").ifEmpty { null }, event.traceId)
 
     private fun activity(range: TimeRange, now: Instant, events: List<AnalyticsEvent>, count: (EventType) -> Long, turn: Aggregate, waiting: Double, approvals: Long, session: Aggregate): DeveloperActivity {
-        // The heatmap always shows at least two weeks, or a short range would leave it empty.
         val today = LocalDate.ofInstant(now, zone)
         val days = when (range) { TimeRange.LAST_30_DAYS -> 30; TimeRange.LAST_90_DAYS -> 90; else -> 14 }
         val window = TimeWindow(today.minusDays(days - 1L).atStartOfDay(zone).toInstant(), now)
@@ -129,7 +123,6 @@ class DashboardBuilder(
             perDay.getOrPut(at.toLocalDate()) { LongArray(24) }[at.hour] += point.value.count
         }
         val turns = events.filter { it.type in TURN_ENDS && it.durationMs != null }.take(300).map { Stretch(it.source.orEmpty(), it.project, it.timestamp.minusMillis(it.durationMs!!), it.timestamp, it.type, it.traceId) }
-        // Turns still going on count as well, up to now.
         val open = sessions().filter { it.state != SessionState.IDLE }.map { it.since to now }
         val changes = (turns.map { it.start to it.end } + open).flatMap { (start, end) -> listOf(start to 1, end to -1) }.sortedWith(compareBy({ it.first }, { it.second }))
         var level = 0
@@ -153,7 +146,6 @@ class DashboardBuilder(
         return GlyphUsage(
             patterns, activeSeconds, DeviceProfile.PHONE_2A.channels.map { NamedCount(it.name, lit[it.index] / 1000) },
             if (weighted.isEmpty()) null else weighted.sumOf { it.first * it.second } / weighted.sumOf { it.second },
-            // By reason where the phone sent its measurements, otherwise by pattern.
             (measured.ifEmpty { patternsHeldBack }).map { NamedCount(it.key, it.value.count) }.sortedByDescending { it.count },
         )
     }

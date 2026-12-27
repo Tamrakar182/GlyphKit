@@ -2,7 +2,6 @@ package com.glyphkit.observability.api
 
 enum class MetricKind { COUNTER, GAUGE, HISTOGRAM }
 
-/** The registry of measurements. Values are measured unless [note] says otherwise. */
 enum class Metric(val kind: MetricKind, val unit: String, val note: String = "") {
     TRANSPORT_UPTIME(MetricKind.GAUGE, "s"),
     TRANSPORT_ROUND_TRIP(MetricKind.HISTOGRAM, "ms"),

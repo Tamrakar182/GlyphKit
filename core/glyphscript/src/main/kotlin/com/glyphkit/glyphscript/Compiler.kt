@@ -2,14 +2,12 @@ package com.glyphkit.glyphscript
 
 import kotlin.math.floor
 
-/** One effect with its place in time and its channels worked out. */
 internal class Leaf(
     val track: Track,
     val channels: List<Int>,
     val startMs: Double,
     val cycleMs: Double,
     val windowMs: Double,
-    /** Runs for the whole pattern, so its cycle carries on across repeats without a jump. */
     val continuous: Boolean,
     val seed: Long,
     val opacity: Double,
@@ -31,14 +29,8 @@ internal class Leaf(
     }
 }
 
-/**
- * A pattern ready to play on one phone. [sample] is a pure function of its arguments: the phone,
- * the previews and the pictures agents see all call it, so they always agree.
- */
 class CompiledPattern internal constructor(val script: GlyphScript, val device: DeviceProfile, internal val leaves: List<Leaf>) {
-    /** Length of one play. */
     val playMs: Double = script.durationMs.toDouble()
-    /** Null when it repeats until stopped. */
     val totalMs: Double? = if (script.repeatCount == 0) null else playMs * script.repeatCount
     val touchedChannels: Set<Int> = leaves.flatMapTo(mutableSetOf()) { it.channels }
 
@@ -48,7 +40,6 @@ class CompiledPattern internal constructor(val script: GlyphScript, val device: 
         timeMs * leaf.property(Property.speed, leaf.track.speed, values)
     }
 
-    /** Starts a playback whose parameters may change on the way without the light jumping. */
     fun start() = Run()
 
     inner class Run {
@@ -82,7 +73,6 @@ class CompiledPattern internal constructor(val script: GlyphScript, val device: 
             }
         }
         for (leaf in leaves) {
-            // Always advance the clock, also for tracks that are not visible right now.
             val running = clock(leaf, values)
             if (finished) continue
             val sinceStart = inPlay - leaf.startMs
@@ -137,7 +127,6 @@ class CompiledPattern internal constructor(val script: GlyphScript, val device: 
     }
 }
 
-/** Flattens nested groups. Only call with scripts [Validator] accepted. */
 internal object Compiler {
     fun compile(script: GlyphScript, device: DeviceProfile): CompiledPattern {
         val leaves = mutableListOf<Leaf>()

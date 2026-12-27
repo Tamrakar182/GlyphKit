@@ -15,7 +15,6 @@ import com.glyphkit.observability.api.Timestamp
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonObject
 
-/** Bodies of the daemon's local HTTP interface. */
 @Serializable
 data class PlayBody(val patternId: String? = null, val script: JsonObject? = null, val priority: Priority = Priority.NORMAL)
 
@@ -24,7 +23,6 @@ data class PlayResult(
     val requestId: String,
     val traceId: String,
     val patternId: String,
-    /** The furthest step that is known to have happened. */
     val stage: Stage,
     val ended: EndReason? = null,
     val suppressed: SuppressionReason? = null,
@@ -38,7 +36,6 @@ data class PlayResult(
 @Serializable data class ActivityResult(val decision: RuleDecision)
 @Serializable data class PhoneStatus(val model: String, val profileId: String, val appVersion: String, val connectedSince: Timestamp, val path: String? = null)
 
-/** [problem] says why the network port isn't open although it should be. */
 @Serializable data class NetworkStatus(val paths: Set<NetworkPath>, val port: Int, val hosts: List<NetworkHost>, val problem: String? = null)
 
 @Serializable

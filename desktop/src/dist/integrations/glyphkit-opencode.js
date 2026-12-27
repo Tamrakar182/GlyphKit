@@ -1,11 +1,6 @@
-// Tells GlyphKit when OpenCode works, waits or finishes. Written by `glyphkit setup opencode`,
-// which also updates and removes it. Only ids, the folder and the kind of event leave OpenCode:
-// never a prompt, an answer or a command. Works with OpenCode 1 (server) and 2 (setup).
 import { spawn, spawnSync } from "node:child_process"
 
 const HOOK = "__GLYPHKIT_HOOK__"
-// Waited for, a few milliseconds each: the first because the turn follows at once and has to arrive
-// second, the others because `opencode run` exits right after them.
 const IN_ORDER = new Set(["SessionStart", "Stop", "StopFailure", "Interrupt", "SessionEnd", "SubagentStop"])
 
 function report(session_id, hook_event_name, cwd, more = {}) {
@@ -22,7 +17,6 @@ function report(session_id, hook_event_name, cwd, more = {}) {
 
 const kind = (name) => String(name ?? "unknown").replace(/([a-z])([A-Z])/g, "$1_$2").toLowerCase().replace(/[^a-z]+/g, "_").slice(0, 40)
 
-/** Reports what happens in sessions. A session with a parent is a subagent of it. */
 function reporter(lookUp) {
   const about = new Map()
   const know = async (id) => {
@@ -61,7 +55,6 @@ function reporter(lookUp) {
 export default {
   id: "glyphkit",
 
-  // OpenCode 1
   async server({ client, directory }) {
     const to = reporter(async (id) => ({ cwd: directory, parent: (await client.session.get({ path: { id } })).data?.parentID }))
     const running = new Map()
@@ -92,7 +85,6 @@ export default {
     }
   },
 
-  // OpenCode 2
   async setup(ctx) {
     const here = ctx.location?.directory
     const to = reporter(async (id) => {
@@ -100,7 +92,6 @@ export default {
       const session = found?.data ?? found
       return { cwd: session?.location?.directory ?? here, parent: session?.parentID }
     })
-    // There is one of these per open folder, and each hears about all of them.
     const seen = (globalThis.__glyphkitSeen ??= new Set())
     const types = [
       "session.created", "session.deleted", "session.execution.started", "session.execution.succeeded", "session.execution.failed",

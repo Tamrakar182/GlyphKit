@@ -8,7 +8,6 @@ import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
 import com.glyphkit.ui.NothingTheme
 
-// Nothing's own typefaces aren't free to ship. These are open ones that come close; see licenses/.
 @OptIn(ExperimentalTextApi::class)
 private val sans = FontFamily(
     listOf(FontWeight.Normal, FontWeight.Medium, FontWeight.SemiBold).map {

@@ -11,8 +11,6 @@ plugins {
 
 val glyphSdk = file("libs/glyph-matrix-sdk-2.0.aar")
 
-// The release key comes from keystore.properties here, or from the environment on GitHub. See "Releasing" in CONTRIBUTING.md.
-// With neither, the release build still works and is left unsigned.
 val signing = Properties().apply {
     providers.fileContents(rootProject.layout.projectDirectory.file("keystore.properties")).asText.orNull?.let { load(it.reader()) }
 }
@@ -26,7 +24,6 @@ android {
         applicationId = "com.glyphkit.android"
         minSdk = libs.versions.minSdk.get().toInt()
         targetSdk = libs.versions.compileSdk.get().toInt()
-        // 1.2.3 becomes 10203, so a new version always counts as newer.
         versionCode = version.toString().split(".").fold(0) { code, part -> code * 100 + part.toInt() }
         versionName = version.toString()
     }
@@ -50,7 +47,6 @@ android {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
-    // The screens in ui/ are compiled into this app and the desktop app alike.
     sourceSets["main"].kotlin.directories.add(rootDir.resolve("ui/src").path)
     buildFeatures { compose = true; buildConfig = true }
 }
@@ -66,14 +62,12 @@ dependencies {
     implementation(libs.kotlinx.coroutines.android)
 }
 
-// Only the phone app needs the SDK, so everything else builds without it.
 val checkGlyphSdk = tasks.register("checkGlyphSdk") {
     val sdk = glyphSdk
     doLast { if (!sdk.exists()) throw GradleException("Nothing's Glyph SDK is missing. Run scripts/fetch-glyph-sdk.sh once.") }
 }
 tasks.named("preBuild") { dependsOn(checkGlyphSdk) }
 
-/** Puts the texts for the Licences screen into the app, and makes sure no library is missing. */
 abstract class BundleLicences : DefaultTask() {
     @get:InputDirectory @get:PathSensitive(PathSensitivity.RELATIVE) abstract val texts: DirectoryProperty
     @get:InputFile @get:PathSensitive(PathSensitivity.NONE) abstract val ours: RegularFileProperty

@@ -1,6 +1,5 @@
 package com.glyphkit.observability.api
 
-/** Every failure GlyphKit reports. [hint] is what a person or an agent should try next. */
 enum class ErrorCode(val area: String, val hint: String) {
     SDK_UNSUPPORTED_DEVICE("hardware", "This phone has no Glyph layout GlyphKit knows. Use the simulator."),
     SDK_DISCONNECTED("hardware", "Nothing's Glyph service stopped. GlyphKit reconnects by itself; reopen the app if it doesn't."),

@@ -1,4 +1,3 @@
-# The Homebrew formula. scripts/release.sh fills in the version and the checksum.
 class Glyphkit < Formula
   desc "Shows what your development tools are doing on a Nothing Phone's lights"
   homepage "https://github.com/Tamrakar182/GlyphKit"
@@ -13,7 +12,6 @@ class Glyphkit < Formula
     libexec.install "lib"
     bin.install "bin/glyphkit-hook"
     prefix.install "integrations"
-    # Other tools' settings point at GLYPHKIT_INSTALL, so it must not contain the version.
     (bin/"glyphkit").write_env_script libexec/"bin/glyphkit",
                                       JAVA_HOME:        Language::Java.java_home("21"),
                                       GLYPHKIT_INSTALL: opt_prefix
@@ -22,7 +20,6 @@ class Glyphkit < Formula
 
   service do
     run [opt_bin/"glyphkit", "daemon"]
-    # glyphkit quit ends it without an error, and then it stays off.
     keep_alive successful_exit: false
     environment_variables PATH: std_service_path_env
     log_path var/"log/glyphkit.log"

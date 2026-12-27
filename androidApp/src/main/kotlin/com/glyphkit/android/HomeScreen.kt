@@ -80,7 +80,6 @@ fun HomeScreen(app: GlyphApplication, insets: PaddingValues, open: (String) -> U
         item { Heading("GlyphKit") }
         item { Box(Modifier.fillMaxWidth(), Alignment.Center) { PhonePreview(app.engine.device, { frame.value }, Modifier.height(400.dp).padding(vertical = 12.dp)) } }
         item {
-            // Always in the same place and always enabled: stopping must never need a search.
             Button({ app.engine.stopAll() }, Modifier.fillMaxWidth().height(52.dp), colors = ButtonDefaults.buttonColors(Ink.red, Color.White)) { Text("Stop lights") }
         }
         item {
@@ -156,7 +155,6 @@ private fun ConnectionCard(app: GlyphApplication) {
     }
 }
 
-/** Asked for here, where the reason is plain, and only once the computer offers Wi-Fi. */
 @Composable
 private fun WifiPermission(app: GlyphApplication, state: ConnectionState) {
     var needed by remember(state) { mutableStateOf(app.needsLocalNetwork) }
@@ -199,7 +197,6 @@ private fun PairingForm(app: GlyphApplication) {
         label = { Text("Pairing code") }, singleLine = true, isError = problem != null,
         supportingText = problem?.let { { Text(it) } },
         keyboardOptions = KeyboardOptions(KeyboardCapitalization.Characters, autoCorrectEnabled = false, keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
-        // The keyboard covers the button.
         keyboardActions = KeyboardActions { if (ready) pair() },
     )
     Button(

@@ -14,7 +14,6 @@ import kotlinx.coroutines.*
 import org.jetbrains.skia.EncodedImageFormat
 import org.jetbrains.skia.Image
 
-/** Draws the real window without a screen. With GLYPHKIT_SHOTS set, it uses a running agent and keeps the pictures. */
 @OptIn(InternalComposeUiApi::class)
 class WindowTest {
     private val records = LocalObservability(ObservedApp("desktop", "test", "0", 1), null)
@@ -41,7 +40,6 @@ class WindowTest {
             for (i in 1..9) records.analytics.track(EventType.AGENT_TURN_COMPLETED, EventContext(integration = if (i % 2 == 0) "codex" else "claude-code"), i * 60_000L)
             records.metrics.record(Metric.TRANSPORT_ROUND_TRIP, 5.0); records.performance.sampleMemory(); records.tracer.start("Event received").end()
         }
-        // The section chips sit in one row under the title.
         for ((i, x) in listOf(264f, 367f, 449f, 548f).withIndex()) assertTrue(colours(draw("analytics-$i", Place.ANALYTICS, listOf(Offset(x, 90f)), 1500)) > 5)
         assertTrue(colours(draw("inspector", Place.INSPECTOR)) > 5); assertTrue(colours(draw("diagnostics", Place.DIAGNOSTICS)) > 5)
     }

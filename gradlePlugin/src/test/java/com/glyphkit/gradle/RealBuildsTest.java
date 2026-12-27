@@ -11,7 +11,6 @@ import org.gradle.testkit.runner.GradleRunner;
 import org.junit.jupiter.api.*;
 import org.junit.jupiter.api.io.TempDir;
 
-/** Runs real builds and reads what a desktop agent would receive. */
 class RealBuildsTest {
     @TempDir Path folder;
     private final List<String> received = new CopyOnWriteArrayList<>();

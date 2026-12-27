@@ -66,7 +66,6 @@ import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonObject
 
-/** Asks the desktop agent. A null answer means it isn't running or didn't understand. */
 class Agent(private val home: File = File(System.getenv("GLYPHKIT_HOME") ?: "${System.getProperty("user.home")}/.glyphkit"), private val port: Int = System.getenv("GLYPHKIT_PORT")?.toIntOrNull() ?: DEFAULT_PORT) : InsightSource {
     private val http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(2)).build()
 
@@ -86,7 +85,6 @@ class Agent(private val home: File = File(System.getenv("GLYPHKIT_HOME") ?: "${S
     override suspend fun page(query: InspectorQuery): InspectorPage? = call("/inspect", GlyphJson.encodeToString(query))?.let { GlyphJson.decodeFromString(it) }
     override suspend fun trace(id: String): List<SpanRecord>? = call("/traces/${id.filter(Char::isLetterOrDigit)}")?.let { GlyphJson.decodeFromString(it) }
 
-    /** One line for the menu bar. */
     suspend fun state(): String {
         val status = call("/status") ?: return "The desktop agent isn't running"
         return if (GlyphJson.parseToJsonElement(status).jsonObject["phone"] is JsonObject) "Phone connected" else "No phone connected"
@@ -125,13 +123,11 @@ fun Window(source: InsightSource, diagnostics: suspend () -> Map<String, String>
 fun main() {
     val mac = System.getProperty("os.name").startsWith("Mac")
     if (mac) {
-        // Java reads these once, before its first window. The app is always dark, so its title bar and file dialog are too.
         System.setProperty("apple.awt.application.appearance", "NSAppearanceNameDarkAqua")
-        System.setProperty("apple.awt.enableTemplateImages", "true") // the menu bar colours the icon
+        System.setProperty("apple.awt.enableTemplateImages", "true")
     }
     val agent = Agent()
     application {
-        // Closing the window leaves GlyphKit in the menu bar. Nothing is drawn or asked for the window then.
         var visible by remember { mutableStateOf(true) }
         var opened by remember { mutableStateOf(0) }
         fun show() { visible = true; opened++ }
@@ -153,7 +149,6 @@ fun main() {
         val size = rememberWindowState(size = DpSize(1180.dp, 820.dp))
         if (visible) Window({ if (isTraySupported) visible = false else exitApplication() }, size, title = "GlyphKit", icon = painterResource("icon.png")) {
             remember {
-                // The app's own black runs up behind the window buttons.
                 if (mac) {
                     for (name in listOf("fullWindowContent", "transparentTitleBar")) window.rootPane.putClientProperty("apple.awt.$name", true)
                     window.rootPane.putClientProperty("apple.awt.windowTitleVisible", false)

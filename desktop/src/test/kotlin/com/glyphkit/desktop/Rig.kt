@@ -16,7 +16,6 @@ import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.serialization.json.*
 
-/** The real daemon and the real phone client over real sockets. Only the lights are simulated. */
 class Rig(network: ((Daemon, Home) -> NetworkListener)? = null) : AutoCloseable {
     val directory: File = Files.createTempDirectory("glyphkit-e2e").toFile()
     val home = Home(directory)

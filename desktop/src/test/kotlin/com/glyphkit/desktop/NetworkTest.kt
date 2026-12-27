@@ -16,14 +16,12 @@ import kotlin.test.*
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.first
 
-/** This computer's own address stands in for its Wi-Fi. The encryption and the sockets are real. */
 class NetworkTest {
     private val networkPort = ServerSocket(0).use { it.localPort }
     private val rig = Rig { daemon, home ->
         NetworkListener(home, daemon.observability, networkPort, { listOf(NetworkHost("127.0.0.1", NetworkPath.WIFI)) }, { NetworkPath.WIFI }) { socket, path -> daemon.phones.accept(socket, path) }
     }
     private val nowhere = ServerSocket(0).use { it.localPort }
-    /** The same phone after the cable is gone: nothing listens on its own port any more. */
     private val unplugged = PhoneClient(rig.phoneRecords, rig.engine, rig.reports, rig.store, "Test phone", "0.1.0", rig.scope, nowhere)
 
     @AfterTest fun close() { unplugged.close(); rig.close() }
@@ -63,7 +61,6 @@ class NetworkTest {
         val seal = proof.of("secret", side, route.sealed("n"))
         assertTrue(proof.matches("secret", side, route.sealed("n"), seal))
         assertFalse(proof.matches("secret", side, route.copy(fingerprint = "bb").sealed("n"), seal))
-        // Nor can the everyday greeting be passed off as one.
         assertFalse(proof.matches("secret", side, route.sealed("n"), proof.of("secret", com.glyphkit.engine.protocol.Proof.Side.DESKTOP, route.sealed("n"))))
     }
 
@@ -74,7 +71,6 @@ class NetworkTest {
         assertNull(rig.daemon.phones.connection)
     }
 
-    /** Knows nothing of fingerprints, like any program on the network. */
     private val stranger: HttpClient = HttpClient.newBuilder().sslContext(SSLContext.getInstance("TLS").apply {
         init(null, arrayOf(object : X509ExtendedTrustManager() {
             override fun checkClientTrusted(c: Array<X509Certificate>, a: String) = Unit

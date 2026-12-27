@@ -27,15 +27,12 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
-/** A request that can't be carried out, with a reason a person or an agent can act on. */
 class Refusal(val errorCode: ErrorCode, message: String, val problems: List<Problem> = emptyList()) : Exception(message)
 
-/** Saved patterns and suggestions, one file each. Built-in patterns are never changed; changing one makes a copy. */
 class Library(private val home: Home, private val observability: Observability) {
     private val directory = File(home.directory, "library")
     private val items = LinkedHashMap<String, LibraryItem>()
     private val _version = MutableStateFlow(0L)
-    /** Goes up with every change, to patterns or rules, so the phone can be told. */
     val version: StateFlow<Long> = _version.asStateFlow()
 
     init {
@@ -51,7 +48,6 @@ class Library(private val home: Home, private val observability: Observability) 
 
     fun compile(text: String): Compilation = GlyphScripts.compile(text, parents = ::script)
 
-    /** The compiled script with everything it inherits filled in, or a [Refusal] that lists the problems. */
     fun checked(script: GlyphScript): GlyphScript {
         val result = compile(GlyphScripts.encode(script))
         if (!result.ok) throw refusal(result)
@@ -67,14 +63,12 @@ class Library(private val home: Home, private val observability: Observability) 
     fun add(script: GlyphScript, author: String, status: ItemStatus, note: String, batch: String? = null, trace: EventContext = EventContext()): LibraryItem {
         val id = freeId(script.id?.takeIf { it !in BuiltInPatterns.byId } ?: script.name)
         val item = LibraryItem(id, author, status, listOf(Revision(1, Instant.now(), author, note, checked(script).copy(id = id))), batch)
-        // Old suggestions nobody kept would otherwise pile up for ever.
         items.values.filter { it.status != ItemStatus.SAVED && !it.favourite }.sortedByDescending { it.revisions.last().at }.drop(MAX_SUGGESTIONS - 1).forEach { remove(it.id) }
         store(item)
         observability.analytics.track(EventType.PATTERN_CREATED, trace, properties = mapOf("patternId" to id, "author" to author))
         return item
     }
 
-    /** Adds a revision, or a copy when [id] is built in. */
     @Synchronized
     fun revise(id: String, script: GlyphScript, author: String, note: String): LibraryItem {
         val item = items[id] ?: if (id in BuiltInPatterns.byId) return add(script.copy(id = null), author, ItemStatus.SAVED, note) else throw Refusal(ErrorCode.PATTERN_NOT_FOUND, "There is no pattern called \"$id\"")
@@ -89,7 +83,6 @@ class Library(private val home: Home, private val observability: Observability) 
     @Synchronized
     fun setStatus(id: String, status: ItemStatus): LibraryItem = existing(id).copy(status = status).also(::store)
 
-    /** Carries out what the phone asked for. */
     @Synchronized
     fun act(action: LibraryAction) {
         val id = action.id
@@ -116,10 +109,6 @@ class Library(private val home: Home, private val observability: Observability) 
         }
     }
 
-    /**
-     * Makes [patternId] answer [events]. It takes over the timing and priority of the rule that
-     * answered them so far, so an agent's work still ends when the agent does.
-     */
     @Synchronized
     fun assign(patternId: String, events: Set<EventType>, source: String?, project: String?, minSeconds: Double?, author: String): Rule {
         val script = require(patternId)
@@ -152,7 +141,6 @@ class Library(private val home: Home, private val observability: Observability) 
                 val lengths = listOfNotNull(wanted.minDurationMs, wanted.maxDurationMs, wanted.cooldownMs)
                 if (lengths.any { it !in 0..DAY_MS }) throw Refusal(ErrorCode.RULE_INVALID, "Times must be between 0 and 24 hours")
                 if (wanted.minDurationMs != null && wanted.maxDurationMs != null && wanted.minDurationMs!! > wanted.maxDurationMs!!) throw Refusal(ErrorCode.RULE_INVALID, "The shortest time is longer than the longest")
-                // Switching a rule off must work even if its pattern is gone.
                 if (wanted.patternId != now.patternId) {
                     val script = require(wanted.patternId)
                     if (now.until.isNotEmpty()) checked(script.copy(repeatCount = 0))

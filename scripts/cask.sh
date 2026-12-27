@@ -1,6 +1,4 @@
 #!/bin/sh
-# Writes the Homebrew cask for the Mac window into build/homebrew, for the version in build.gradle.kts.
-# Run it once the release has its DMG: the checksum comes from GitHub. It publishes nothing.
 set -eu
 cd "$(dirname "$0")/.."
 version=$(sed -n 's/^ *version = "\(.*\)"$/\1/p' build.gradle.kts)

@@ -30,7 +30,6 @@ data class BundleManifest(
     ),
 )
 
-/** A bundle held in memory, so a person can read every file before saving or sharing it. */
 class DiagnosticBundle(val files: Map<String, String>) {
     fun writeTo(target: File): File {
         target.absoluteFile.parentFile?.mkdirs()
@@ -47,9 +46,7 @@ class DiagnosticBundle(val files: Map<String, String>) {
     }
 }
 
-/** Gathers recent, redacted records. Nothing here can upload a bundle. */
 class DiagnosticExporter(private val source: LocalObservability) {
-    /** [extras] adds files such as `glyph/hardware.json`. They are scrubbed like everything else. */
     fun collect(environment: Map<String, String>, extras: Map<String, String> = emptyMap(), range: TimeRange = TimeRange.LAST_7_DAYS): DiagnosticBundle {
         val window = TimeWindow.of(range)
         val logs = source.logs.snapshot().filter { it.timestamp in window }

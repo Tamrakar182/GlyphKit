@@ -1,6 +1,5 @@
 package com.glyphkit.glyphscript
 
-/** Ships with GlyphKit. Saving a change to one of these makes a copy. */
 object BuiltInPatterns {
     private fun pattern(id: String, name: String, description: String, durationMs: Int, repeatCount: Int, brightness: Double, vararg tracks: Track, parameters: Map<String, Parameter> = emptyMap()) =
         GlyphScript(id = id, name = name, description = description, durationMs = durationMs, repeatCount = repeatCount, brightness = brightness, parameters = parameters, tracks = tracks.toList())

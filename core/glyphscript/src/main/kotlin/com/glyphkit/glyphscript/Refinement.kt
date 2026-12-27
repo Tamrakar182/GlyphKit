@@ -3,7 +3,6 @@ package com.glyphkit.glyphscript
 import kotlin.math.roundToInt
 import kotlinx.serialization.Serializable
 
-/** The changes a person can ask for with one tap, and an agent with one call. */
 @Serializable
 enum class Refinement(val label: String) {
     SLOWER("Slower"), FASTER("Faster"), SOFTER("Softer"), BRIGHTER("Brighter"), MORE_SUBTLE("More subtle"),
@@ -32,7 +31,6 @@ object Refiner {
         Refinement.SHORTER -> script.copy(repeatCount = if (script.repeatCount == 0) 3 else maxOf(1, script.repeatCount / 2))
     }
 
-    /** Above 1 is slower. */
     fun stretch(script: GlyphScript, factor: Double): GlyphScript {
         fun scale(ms: Int) = (ms * factor).roundToInt()
         fun track(track: Track): Track = track.copy(
@@ -61,7 +59,6 @@ object Variations {
         "Bright" to listOf(Refinement.BRIGHTER, Refinement.SHORTER_TRAIL),
     )
 
-    /** Different, always repeatable versions of [base]. Ones that look the same or aren't safe are left out. */
     fun generate(base: GlyphScript, count: Int, seed: Long = 1, device: DeviceProfile = DeviceProfile.PHONE_2A): List<GlyphScript> {
         val order = recipes.indices.sortedBy { noise(seed, it, 7) }.let { if (seed == 1L) recipes.indices.toList() else it }
         val seen = mutableSetOf(base.copy(name = "", seed = 0))

@@ -34,7 +34,6 @@ import java.io.File
 import java.time.Duration
 import java.util.concurrent.ConcurrentHashMap
 
-/** What the rest of GlyphKit sees. [None] turns every part off without changing any caller. */
 interface Observability {
     fun logger(module: String): Logger
     val analytics: AnalyticsTracker
@@ -53,10 +52,6 @@ interface Observability {
     }
 }
 
-/**
- * Records everything on this machine, under [directory], or only in memory when it is null.
- * Recording never throws and never waits for the disk.
- */
 class LocalObservability(
     val app: ObservedApp,
     val directory: File?,
@@ -105,7 +100,6 @@ class LocalObservability(
 
     override fun logger(module: String): Logger = loggers.getOrPut(module) { DefaultLogger(this, module) }
 
-    /** Waits for history to load and queued records to reach the disk. */
     fun flush(timeoutMs: Long = 5_000): Boolean {
         writer.submit { aggregates.save() }
         return writer.flush(timeoutMs)
@@ -140,11 +134,9 @@ class LocalObservability(
         saveAggregatesSometimes()
     }
 
-    /** Takes in records made by a paired device. They are redacted again and checked for duplicates. */
     fun ingest(spans: List<SpanRecord> = emptyList(), events: List<AnalyticsEvent> = emptyList(), logs: List<LogRecord> = emptyList(), metrics: List<SeriesPoint> = emptyList(), crashes: List<CrashReport> = emptyList()) {
         runCatching {
             val names = Metric.entries.mapTo(HashSet()) { it.name }
-            // A clock that is far off would put them where nobody looks.
             val now = System.currentTimeMillis()
             for (point in metrics) if (point.key.name in names) aggregates.add(point.copy(start = now, key = point.key.copy(label = redaction.text(point.key.label).take(80))))
             if (crashes.isNotEmpty()) {
@@ -186,7 +178,6 @@ class LocalObservability(
         }
     }
 
-    /** Clears everything, crash reports included, and returns to the default settings. */
     fun reset() {
         clearHistory()
         crashes.clear()

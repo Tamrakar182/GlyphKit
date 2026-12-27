@@ -10,24 +10,19 @@ import com.glyphkit.observability.api.TraceContext
 import java.time.LocalTime
 import kotlinx.serialization.Serializable
 
-/** Higher ones interrupt lower ones. */
 @Serializable enum class Priority { LOW, NORMAL, HIGH, URGENT }
 
-/** Who asked. Only [USER], someone pressing a button on the phone, may play during quiet hours. */
 @Serializable enum class Origin { AUTOMATION, AGENT, CLI, USER }
 
 @Serializable
 data class PlayRequest(
     val id: String = Ids.shortId(),
-    /** Complete: anything in `extends` has already been filled in. */
     val script: GlyphScript,
     val priority: Priority = Priority.NORMAL,
     val origin: Origin = Origin.CLI,
-    /** Names the thing being shown, such as one agent's turn. A new request replaces the old one with the same key. */
     val key: String? = null,
     val inputs: Map<RuntimeInput, Double> = emptyMap(),
     val parameters: Map<String, Double> = emptyMap(),
-    /** How long a pattern that ends by itself may wait for its turn before it is stale. */
     val maxWaitMs: Long = 10_000,
     val trace: TraceContext? = null,
 ) {
@@ -48,22 +43,17 @@ data class QuietHours(val enabled: Boolean = false, val from: String = "22:00", 
     }
 }
 
-/** Set by the person on the phone. Nothing sent over the link can change these. */
 @Serializable
 data class PlaybackSettings(
     val safety: SafetySettings = SafetySettings(),
     val quietHours: QuietHours = QuietHours(),
-    /** The master switch. */
     val enabled: Boolean = true,
 )
 
-/** How far a request has got. Each step is only reported once it has really happened. */
 @Serializable
 enum class Stage {
     ACCEPTED, DELIVERED, SCHEDULED, FRAME_SUBMITTED,
-    /** Every SDK call returned without an error. It doesn't mean light was seen. */
     SDK_SUCCEEDED,
-    /** A person said they saw it. */
     ILLUMINATION_CONFIRMED,
 }
 
@@ -73,24 +63,20 @@ enum class SuppressionReason { QUIET_HOURS, SWITCHED_OFF, INVALID_PATTERN, EXPIR
 @Serializable
 enum class EndReason(val completed: Boolean) {
     PLAYED_TO_END(true),
-    /** What it was showing is over, for example the agent finished its turn. */
     NO_LONGER_NEEDED(true),
     REPLACED(false), PREEMPTED(false), STOPPED(false), TIME_LIMIT(false), HARDWARE_FAILED(false),
 }
 
-/** The answer to a request, given at once. */
 @Serializable
 data class Submission(
     val requestId: String,
     val scheduled: Boolean,
-    /** Requests ahead of this one. 0 means it plays now. */
     val position: Int = 0,
     val suppressed: SuppressionReason? = null,
     val errorCode: ErrorCode? = null,
     val message: String? = null,
 )
 
-/** Sent as a request moves along, and once more when it ends. */
 @Serializable
 data class PlaybackReport(
     val requestId: String,
@@ -122,10 +108,8 @@ data class SchedulerDecision(val at: Timestamp, val requestId: String, val patte
 data class SchedulerState(
     val playing: ScheduledItem?,
     val queue: List<ScheduledItem>,
-    /** Channel name to the request that holds it. */
     val channelOwners: Map<String, String>,
     val quietNow: Boolean,
-    /** Newest first. */
     val recent: List<SchedulerDecision>,
 )
 

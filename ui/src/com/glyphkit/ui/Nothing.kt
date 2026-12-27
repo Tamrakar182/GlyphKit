@@ -54,7 +54,6 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-/** Greys, white and one red, as in Nothing's own apps. */
 object Ink {
     val ground = Color.Black
     val card = Color(0xFF1B1B1B)
@@ -62,7 +61,6 @@ object Ink {
     val quiet = Color(0xFFA3A3A3)
     val bright = Color(0xFFF2F2F2)
     val red = Color(0xFFD71921)
-    /** The same red, light enough to read as text on a card. */
     val redText = Color(0xFFFF7A7A)
 }
 
@@ -80,7 +78,6 @@ private val BLOCK = 24.dp
 private val SEAM = 4.dp
 private val shapes = Shapes(extraSmall = RoundedCornerShape(12.dp), small = RoundedCornerShape(16.dp), medium = RoundedCornerShape(BLOCK), large = RoundedCornerShape(24.dp), extraLarge = RoundedCornerShape(28.dp))
 
-/** Titles are set in [serif], numbers to look at in [dots] (the display styles), everything else in [sans]. */
 private fun typography(sans: FontFamily, serif: FontFamily, dots: FontFamily) = Typography().run {
     fun TextStyle.sans() = copy(fontFamily = sans)
     fun TextStyle.serif() = copy(fontFamily = serif, fontWeight = FontWeight.Normal, letterSpacing = (-0.5).sp)
@@ -94,12 +91,10 @@ private fun typography(sans: FontFamily, serif: FontFamily, dots: FontFamily) = 
     )
 }
 
-/** Always dark, so the lights in the preview read as lights. Each app loads the fonts its own way. */
 @Composable
 fun NothingTheme(sans: FontFamily, serif: FontFamily, dots: FontFamily, content: @Composable () -> Unit) =
     MaterialTheme(colours, shapes = shapes, typography = remember(sans, serif, dots) { typography(sans, serif, dots) }, content = content)
 
-/** The top of a screen: a thin arrow when there is somewhere to go back to, then the name. */
 @Composable
 fun Heading(title: String, back: (() -> Unit)? = null, detail: String? = null, action: @Composable RowScope.() -> Unit = {}) = Column(Modifier.fillMaxWidth(), Arrangement.spacedBy(4.dp)) {
     if (back != null) BackArrow(back)
@@ -112,7 +107,6 @@ fun Heading(title: String, back: (() -> Unit)? = null, detail: String? = null, a
 
 @Composable
 private fun BackArrow(back: () -> Unit) = Box(
-    // The arrow lines up with the title, and the area to touch is larger than the arrow.
     Modifier.offset(x = (-14).dp).size(48.dp).clip(CircleShape).clickable(role = Role.Button, onClick = back).semantics { contentDescription = "Back" }, Alignment.Center,
 ) {
     Canvas(Modifier.size(20.dp)) {
@@ -122,7 +116,6 @@ private fun BackArrow(back: () -> Unit) = Box(
     }
 }
 
-/** Only the picture of a switch. The row it is in takes the touch and says what it is. */
 @Composable
 fun NothingSwitch(on: Boolean) {
     val place by animateFloatAsState(if (on) 1f else 0f)
@@ -133,25 +126,20 @@ fun NothingSwitch(on: Boolean) {
     }
 }
 
-/** The thin gap between rows of one block. */
 val rowGap = 2.dp
 
-/** The corners a card gets where it stands. Inside a [Group] they are nearly square. */
 val LocalRowShape = staticCompositionLocalOf<Shape> { RoundedCornerShape(BLOCK) }
 
-/** Cards as rows of one block, as in Nothing's settings: hardly apart, and round only on the outside. */
 @Composable
 fun Group(content: @Composable ColumnScope.() -> Unit) = Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(BLOCK)), Arrangement.spacedBy(rowGap)) {
     CompositionLocalProvider(LocalRowShape provides RoundedCornerShape(SEAM)) { content() }
 }
 
-/** The same for row [index] of [count] in a lazy list, which can't be clipped as a whole. */
 fun rowShape(index: Int, count: Int): Shape {
     val top = if (index == 0) BLOCK else SEAM; val bottom = if (index == count - 1) BLOCK else SEAM
     return RoundedCornerShape(top, top, bottom, bottom)
 }
 
-/** A row that opens another screen. */
 @Composable
 fun OpenRow(title: String, detail: String, open: () -> Unit) = Card(open, Modifier.fillMaxWidth(), shape = LocalRowShape.current, colors = CardDefaults.cardColors(MaterialTheme.colorScheme.surfaceContainerHigh)) {
     Column(Modifier.fillMaxWidth().heightIn(min = 72.dp).padding(horizontal = 16.dp, vertical = 12.dp), Arrangement.spacedBy(2.dp, Alignment.CenterVertically)) {
@@ -160,7 +148,6 @@ fun OpenRow(title: String, detail: String, open: () -> Unit) = Card(open, Modifi
     }
 }
 
-/** A thin line with a round knob. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun NothingSlider(value: Float, change: (Float) -> Unit, range: ClosedFloatingPointRange<Float>, finished: () -> Unit = {}) {
@@ -180,7 +167,6 @@ fun NothingSlider(value: Float, change: (Float) -> Unit, range: ClosedFloatingPo
     )
 }
 
-/** A name on the left and its number in dots on the right, above a slider. */
 @Composable
 fun Measure(label: String, value: String) = Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
     Text(label, Modifier.weight(1f))

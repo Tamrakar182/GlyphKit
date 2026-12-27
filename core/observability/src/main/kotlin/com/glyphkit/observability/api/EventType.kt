@@ -2,10 +2,6 @@ package com.glyphkit.observability.api
 
 enum class EventCategory { LIFECYCLE, CONNECTION, GLYPH, ANIMATION, AGENT, MCP, BUILD, AUTOMATION }
 
-/**
- * The single registry of analytics events. [properties] lists every extra key an event may carry;
- * anything else is dropped before storage. Bump [schemaVersion] when an event's meaning changes.
- */
 enum class EventType(
     val category: EventCategory,
     val properties: Set<String> = emptySet(),
@@ -62,7 +58,6 @@ enum class EventType(
     AGENT_TURN_STARTED(EventCategory.AGENT),
     AGENT_TURN_COMPLETED(EventCategory.AGENT),
     AGENT_TURN_FAILED(EventCategory.AGENT, setOf("reason"), failure = true),
-    /** A person stopped it, which isn't a failure. */
     AGENT_TURN_INTERRUPTED(EventCategory.AGENT),
     AGENT_APPROVAL_REQUESTED(EventCategory.AGENT),
     AGENT_INPUT_REQUIRED(EventCategory.AGENT),

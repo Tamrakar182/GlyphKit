@@ -3,11 +3,9 @@ package com.glyphkit.glyphscript
 import kotlin.math.abs
 import kotlinx.serialization.Serializable
 
-/** The person's own hardware limits. Agents can read them but have no way to change them. */
 @Serializable
 data class SafetySettings(
     val maxBrightness: Double = 1.0,
-    /** Allows only one flash a second instead of three. */
     val reducedFlashing: Boolean = false,
     val maxContinuousMinutes: Int = 15,
 ) {
@@ -24,7 +22,6 @@ object Limits {
     const val MAX_DURATION_MS = 60_000
     const val MAX_REPEATS = 1_000
     const val MAX_INHERITANCE = 4
-    /** One light on its own may blink a little faster than a whole zone. */
     const val MAX_CHANNEL_FLASHES = 5.0
 }
 
@@ -35,15 +32,11 @@ data class PatternAnalysis(
     val activeChannels: Int,
     val peakBrightness: Double,
     val averageBrightness: Double,
-    /** Most flashes in any one second for a whole zone; a flash is a clear rise and fall. */
     val flashesPerSecond: Double,
     val channelFlashesPerSecond: Double,
-    /** Clear rises and falls per second and channel, on average. */
     val transitionsPerSecond: Double,
-    /** Share of frames that differ from the one before and so need sending. */
     val changingFrames: Double,
     val updatesPerSecond: Double,
-    /** A guess at how striking it looks, 0 to 1. Not a measurement of power. */
     val estimatedVisualIntensity: Double,
 )
 
@@ -61,7 +54,6 @@ object Analyzer {
         )
     }
 
-    /** Defaults first, then every extreme, because a pattern must be safe for all of them. */
     private fun parameterSets(pattern: CompiledPattern): List<Map<String, Double>> {
         val specs = pattern.script.parameters
         val defaults = pattern.defaults()
@@ -78,7 +70,6 @@ object Analyzer {
     }
 
     private fun analyze(pattern: CompiledPattern, parameters: Map<String, Double>): PatternAnalysis {
-        // Two plays when it repeats, so a flash at the seam is seen as well.
         val plays = if (pattern.script.repeatCount == 1) 1 else 2
         val span = maxOf(pattern.playMs * plays, minOf(2000.0, pattern.totalMs ?: 2000.0))
         val count = (span / STEP_MS).toInt().coerceAtLeast(2)
@@ -113,7 +104,6 @@ object Analyzer {
         )
     }
 
-    /** Frame numbers where the light turned round after changing by at least a tenth. */
     private fun turns(values: List<Double>, threshold: Double = 0.1): List<Int> {
         val result = mutableListOf<Int>()
         var extreme = values.first()
@@ -134,7 +124,6 @@ object Analyzer {
         return result
     }
 
-    /** A flash is a pair of opposite changes. */
     private fun flashes(turns: List<Int>): Double {
         val window = (1000 / STEP_MS).toInt()
         var most = 0

@@ -7,7 +7,6 @@ import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
-/** The reference lists are written from the code. Update them with `./gradlew :desktop:test -PupdateDocs`. */
 class DocsTest {
     private fun check(name: String, text: String) {
         val file = File(System.getProperty("glyphkit.docs"), name)

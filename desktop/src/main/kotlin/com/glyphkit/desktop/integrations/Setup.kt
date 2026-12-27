@@ -25,24 +25,15 @@ enum class Tool(val id: String, val label: String, val command: String?) {
     GRADLE("gradle", "Gradle", null),
 }
 
-/** One thing to do to connect a tool, or to disconnect it. */
 sealed interface Step {
     val what: String
 
-    /** [after] is null to delete the file. */
     class Edit(override val what: String, val file: File, val before: String?, val after: String?) : Step
     class Run(override val what: String, val command: List<String>, val mayFail: Boolean = false) : Step
 
-    /** Something GlyphKit can't do safely, with the text to add by hand. */
     class ByHand(override val what: String, val text: String) : Step
 }
 
-/**
- * Works out what has to change in another tool's settings. Nothing is written until [apply], which
- * the command only calls after the person has seen the steps and agreed.
- *
- * @param home where GlyphKit is installed, by a path that survives an update
- */
 class Setup(private val home: File, private val user: File, private val environment: Map<String, String>, private val ask: (List<String>) -> String? = ::output) {
     private val glyphkit = "$home/bin/glyphkit"
     private val hook = "$home/bin/glyphkit-hook"
@@ -64,7 +55,6 @@ class Setup(private val home: File, private val user: File, private val environm
 
     private fun onPath(tool: Tool) = tool.command != null && environment["PATH"].orEmpty().split(File.pathSeparator).any { File(it, tool.command).canExecute() }
 
-    /** Empty when there is nothing left to do. */
     fun connect(tool: Tool): List<Step> = when (tool) {
         Tool.CLAUDE_CODE -> hooks(File(claude, "settings.json"), tool, EVENTS + CLAUDE_EVENTS) + server(tool)
         Tool.CODEX -> {
@@ -106,7 +96,6 @@ class Setup(private val home: File, private val user: File, private val environm
         Tool.GRADLE -> listOfNotNull(delete(File(gradle, "init.d/glyphkit.init.gradle")))
     }
 
-    /** What to do once the steps are done, if the tool wants something from the person. */
     fun afterwards(tool: Tool): String = when (tool) {
         Tool.CLAUDE_CODE -> "New Claude Code sessions report from now on."
         Tool.CODEX -> "Start codex and type /hooks: Codex skips new hooks until you have reviewed them there."
@@ -115,12 +104,10 @@ class Setup(private val home: File, private val user: File, private val environm
         Tool.GRADLE -> "The next build reports."
     }
 
-    /** Throws [IllegalStateException] with a reason a person can act on. */
     fun apply(step: Step) = when (step) {
         is Step.ByHand -> Unit
         is Step.Run -> check(ask(step.command) != null || step.mayFail) { "This didn't work: ${shown(step.command)}" }
         is Step.Edit -> {
-            // Settings are often links into a folder of dotfiles, which have to stay links.
             val file = if (step.file.exists()) step.file.toPath().toRealPath().toFile() else step.file
             check((if (file.exists()) file.readText() else null) == step.before) { "${step.file} changed in the meantime. Try again." }
             if (step.before != null && !ours(step.file)) Files.copy(file.toPath(), copyOf(file).toPath(), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.COPY_ATTRIBUTES)
@@ -135,7 +122,6 @@ class Setup(private val home: File, private val user: File, private val environm
         }
     }
 
-    /** Where the file as it was before is kept. */
     fun copyOf(file: File) = File(file.parentFile, "${file.name}.before-glyphkit")
     fun keepsCopy(step: Step) = step is Step.Edit && step.before != null && !ours(step.file)
     private fun ours(file: File) = file.name.startsWith("glyphkit.")
@@ -147,7 +133,6 @@ class Setup(private val home: File, private val user: File, private val environm
 
     private fun delete(file: File) = file.takeIf { it.isFile }?.let { Step.Edit("Delete GlyphKit's file", it, it.readText(), null) }
 
-    /** Leaves everything [change] doesn't touch as it was. A file with comments can't be rewritten without losing them. */
     private fun edit(file: File, what: String, byHand: () -> String, change: (JsonObject) -> JsonObject): Step? {
         val before = file.takeIf { it.isFile }?.readText()
         val now = if (before.isNullOrBlank()) JsonObject(emptyMap()) else runCatching { Json.parseToJsonElement(before) as JsonObject }.getOrNull()
@@ -155,8 +140,6 @@ class Setup(private val home: File, private val user: File, private val environm
         val after = change(now)
         return if (after == now) null else Step.Edit(what, file, before, pretty(after) + "\n")
     }
-
-    // Hooks of Claude Code and Codex
 
     private fun hooks(file: File, tool: Tool, events: List<String>): List<Step> {
         if (events.isEmpty() && !file.isFile) return emptyList()
@@ -173,7 +156,6 @@ class Setup(private val home: File, private val user: File, private val environm
         })
     }
 
-    /** Ours takes the place of an older one of ours, because Codex remembers reviewed hooks by position. */
     private fun merge(groups: JsonElement?, ours: JsonObject?): JsonElement? {
         if (groups != null && groups !is JsonArray) return groups
         var left = ours
@@ -194,7 +176,6 @@ class Setup(private val home: File, private val user: File, private val environm
     private fun hook(tool: Tool, event: String) = buildJsonObject {
         put("type", "command")
         put("command", "\"$hook\" ${tool.id}")
-        // The agent may exit right after these, which would cut off a hook in the background.
         if (event !in setOf("Stop", "StopFailure", "SessionEnd", "Interrupt")) put("async", true)
         put("timeout", 5)
     }
@@ -204,8 +185,6 @@ class Setup(private val home: File, private val user: File, private val environm
         val questions = buildJsonArray { add(buildJsonObject { put("matcher", "ask_question"); putJsonArray("hooks") { add(run) } }) }
         return JsonObject(listOf("SessionStart", "PreInvocation", "Stop").associateWith { JsonArray(listOf(run)) } + mapOf("PreToolUse" to questions, "PostToolUse" to questions))
     }
-
-    // MCP servers. Claude Code and Codex have a command for them, which knows their files best.
 
     private fun server(tool: Tool): List<Step> {
         val add = if (tool == Tool.CLAUDE_CODE) listOf("claude", "mcp", "add", "--scope", "user", "glyphkit", "--", glyphkit, "mcp") else listOf("codex", "mcp", "add", "glyphkit", "--", glyphkit, "mcp")
@@ -221,7 +200,6 @@ class Setup(private val home: File, private val user: File, private val environm
         else -> listOf(Step.Run(NO_SERVER, listOf("codex", "mcp", "remove", "glyphkit"), mayFail = true))
     }
 
-    /** The command the tool starts for our server now. */
     private fun current(tool: Tool): String? = runCatching {
         if (tool == Tool.CLAUDE_CODE) {
             val file = environment["CLAUDE_CONFIG_DIR"]?.ifEmpty { null }?.let { File(it, ".claude.json") } ?: File(user, ".claude.json")
@@ -233,7 +211,6 @@ class Setup(private val home: File, private val user: File, private val environm
 
     private fun openCodeConfig() = listOf("opencode.jsonc", "opencode.json").map { File(openCode, it) }.firstOrNull { it.isFile }
 
-    /** Version 2 still reads the form of version 1, so that one is used unless the file already has the new one. */
     private fun openCodeServer(): Step? {
         val server = buildJsonObject { put("type", "local"); putJsonArray("command") { add(glyphkit); add("mcp") } }
         return edit(openCodeConfig() ?: File(openCode, "opencode.json"), SERVER, { pretty(JsonObject(mapOf("mcp" to JsonObject(mapOf("glyphkit" to server))))) }) { all ->
@@ -257,7 +234,6 @@ class Setup(private val home: File, private val user: File, private val environm
         private val CLAUDE_EVENTS = listOf("StopFailure", "PostToolUseFailure", "Notification")
         private val format = Json { prettyPrint = true; prettyPrintIndent = "  " }
 
-        /** Where this copy is installed. A package manager passes a path that stays the same when it updates. */
         val installedAt: File = System.getenv("GLYPHKIT_INSTALL")?.ifEmpty { null }?.let(::File)
             ?: File(Setup::class.java.protectionDomain.codeSource.location.toURI()).parentFile.parentFile
 
@@ -269,10 +245,8 @@ class Setup(private val home: File, private val user: File, private val environm
         private fun JsonObject.with(outer: String, name: String, value: JsonElement) = JsonObject(this + (outer to JsonObject((this[outer] as? JsonObject).orEmpty() + (name to value))))
         private fun JsonObject.at(vararg path: String): String? = (path.fold(this as JsonElement?) { now, key -> (now as? JsonObject)?.get(key) } as? JsonPrimitive)?.contentOrNull
 
-        /** What a command prints, or null if it failed. */
         fun output(command: List<String>): String? = runCatching {
             val process = ProcessBuilder(command).redirectInput(ProcessBuilder.Redirect.from(File(if (File.separatorChar == '\\') "NUL" else "/dev/null"))).redirectError(ProcessBuilder.Redirect.DISCARD).start()
-            // A command that hangs is stopped, which also ends the reading below.
             val watch = Thread { if (!process.waitFor(30, TimeUnit.SECONDS)) process.destroyForcibly() }.apply { isDaemon = true; start() }
             val text = process.inputStream.bufferedReader().readText()
             watch.join()

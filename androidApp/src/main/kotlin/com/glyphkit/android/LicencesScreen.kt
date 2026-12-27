@@ -20,14 +20,12 @@ import com.glyphkit.ui.Group
 import com.glyphkit.ui.Heading
 import com.glyphkit.ui.OpenRow
 
-/** One line of `licenses/app.txt`, which the build checks against the libraries in the app. */
 private class Part(val section: String, val name: String, val author: String, val licence: String, val file: String)
 
 private fun Context.licence(file: String) = assets.open("licences/$file").bufferedReader().use { it.readText() }
 
 private fun Context.parts() = licence("app.txt").lines().filter { it.isNotBlank() && !it.startsWith("#") }.map { line -> line.split("|").let { Part(it[0], it[1], it[2], it[3], it[4]) } }
 
-/** The texts are broken for wide screens. Here every paragraph is one piece, without the lines drawn between them. */
 private fun paragraphs(text: String) = text.split(Regex("\\n\\s*\\n")).map { part -> part.lines().filter { it.any(Char::isLetterOrDigit) }.joinToString(" ") { it.trim() } }.filter { it.isNotEmpty() }
 
 @Composable

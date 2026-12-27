@@ -77,7 +77,6 @@ fun authorName(author: String) = when (author) {
     else -> if (author.startsWith("antigravity")) "Antigravity" else author
 }
 
-/** Events a person can choose for a pattern, in their words. */
 val assignable = listOf(
     EventType.AGENT_TURN_STARTED to "An agent is working", EventType.AGENT_TURN_COMPLETED to "An agent finishes", EventType.AGENT_APPROVAL_REQUESTED to "An agent needs approval",
     EventType.BUILD_SUCCEEDED to "A build succeeds", EventType.BUILD_FAILED to "A build fails", EventType.TEST_FAILED to "Tests fail",
@@ -85,15 +84,12 @@ val assignable = listOf(
 
 private enum class Shelf(val label: String) { BUILT_IN("Built in"), SAVED("Saved"), SUGGESTED("From agents") }
 
-/** A pattern as the gallery shows it. */
 private class Exhibit(val id: String, val script: GlyphScript, val note: String?)
 
-/** One phone at a time, to swipe through. */
 @Composable
 fun PatternsScreen(app: GlyphApplication, insets: PaddingValues, open: (String) -> Unit) {
     val library by app.client.library.collectAsState()
     val suggested = library.items.filter { it.status == ItemStatus.SUGGESTED }
-    // Something new to choose from comes first.
     var shelf by rememberSaveable { mutableStateOf(if (suggested.isNotEmpty()) Shelf.SUGGESTED else Shelf.BUILT_IN) }
     val shown = when (shelf) {
         Shelf.BUILT_IN -> BuiltInPatterns.all.map { Exhibit(it.id!!, it, used(it.id!!, library)) }
@@ -104,7 +100,6 @@ fun PatternsScreen(app: GlyphApplication, insets: PaddingValues, open: (String) 
     }
     val side = LayoutDirection.Ltr
     BoxWithConstraints(Modifier.fillMaxSize()) {
-        // Everything but the phones needs about this much. On a low screen the page scrolls instead.
         val phone = (maxHeight - insets.calculateTopPadding() - 330.dp).coerceIn(240.dp, 520.dp)
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(top = insets.calculateTopPadding(), bottom = insets.calculateBottomPadding()), Arrangement.spacedBy(8.dp)) {
             Column(Modifier.padding(start = insets.calculateLeftPadding(side), end = insets.calculateRightPadding(side))) {
@@ -144,7 +139,6 @@ private fun Gallery(app: GlyphApplication, shown: List<Exhibit>, height: Dp, ope
     }
 }
 
-/** Plays [script] on the lights. Says why when it can't. */
 private fun tryProblem(app: GlyphApplication, script: GlyphScript): String? = app.tryOut(script).let { answer -> answer.message ?: answer.suppressed?.let { "The lights are switched off on the Home tab." } }
 
 private fun used(id: String, library: PhoneLibrary) = if (library.rules.any { it.patternId == id && it.enabled }) "In use" else null
@@ -173,7 +167,6 @@ fun PatternScreen(app: GlyphApplication, id: String, insets: PaddingValues, back
     }
     fun act(action: LibraryAction, then: () -> Unit = {}) { scope.launch { problem = app.client.act(action)?.let(::problemText); if (problem == null) then() } }
 
-    // Quick changes are tried here first and only kept when the person says so.
     var brightness by remember(saved) { mutableFloatStateOf(saved.brightness.toFloat()) }
     var pace by remember(saved) { mutableFloatStateOf(1f) }
     val script = remember(saved, brightness, pace) { Refiner.stretch(saved.copy(brightness = brightness.toDouble()), 1.0 / pace) }

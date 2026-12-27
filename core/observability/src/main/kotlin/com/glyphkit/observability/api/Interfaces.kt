@@ -2,7 +2,6 @@ package com.glyphkit.observability.api
 
 import kotlinx.serialization.Serializable
 
-/** Optional correlation fields shared by logs and analytics events. */
 data class EventContext(
     val trace: TraceContext? = null,
     val sessionId: String? = null,
@@ -72,7 +71,6 @@ interface MetricsCollector {
 interface Span {
     val context: TraceContext
     fun attribute(key: String, value: Any?): Span
-    /** Only the first call has an effect. */
     fun end(status: SpanStatus = SpanStatus.OK, errorCode: ErrorCode? = null, error: String? = null)
 
     class None(override val context: TraceContext) : Span {
@@ -82,11 +80,9 @@ interface Span {
 }
 
 interface Tracer {
-    /** Starts a new trace when [parent] is null. */
     fun start(name: String, parent: TraceContext? = null, attributes: Map<String, Any?> = emptyMap()): Span
 
     object None : Tracer {
-        // Context still flows, so a disabled hop does not break the trace for the others.
         override fun start(name: String, parent: TraceContext?, attributes: Map<String, Any?>) =
             Span.None(TraceContext(parent?.traceId ?: Ids.traceId(), Ids.spanId()))
     }
@@ -104,7 +100,6 @@ inline fun <T> Tracer.span(name: String, parent: TraceContext? = null, attribute
 
 interface CrashReporter {
     fun breadcrumb(message: String)
-    /** Reports a failure the app survived, such as a failed coroutine. */
     fun reportNonFatal(error: Throwable, where: String, context: EventContext = EventContext())
 
     object None : CrashReporter {

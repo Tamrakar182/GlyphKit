@@ -4,7 +4,6 @@ import com.glyphkit.desktop.integrations.Tool
 import com.glyphkit.desktop.mcp.Permission
 import com.glyphkit.engine.protocol.NetworkPath
 
-/** One command as help and the shells' completion know it. [words] are what can follow it. */
 class Command(val name: String, val takes: String, val summary: String, val more: String = "", val words: List<String> = emptyList())
 
 object Commands {
@@ -69,7 +68,6 @@ object Commands {
 
     fun help(name: String): String? = all.firstOrNull { it.name == name }?.let { "glyphkit ${it.name} ${it.takes}".trim() + "\n\n${it.summary}.\n" + if (it.more.isEmpty()) "" else "\n${it.more}\n" }
 
-    /** The command someone probably meant. */
     fun closest(typed: String): String? = all.map { it.name to distance(typed.lowercase(), it.name) }.minBy { it.second }.takeIf { it.second <= maxOf(1, typed.length / 3) }?.first
 
     private fun distance(a: String, b: String): Int {

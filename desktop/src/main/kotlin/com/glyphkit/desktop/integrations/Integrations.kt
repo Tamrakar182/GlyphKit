@@ -16,17 +16,12 @@ import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.longOrNull
 import kotlinx.serialization.json.put
 
-/**
- * Reads what tools send in their own form. Only what is named here is ever looked at: prompts,
- * answers, commands and file contents that come along are dropped with the rest of the message.
- */
 class Integrations(private val projects: Projects, private val resumed: (source: String, sessionId: String, waitedMs: Long) -> Unit = { _, _, _ -> }) {
     private class Session(val startedAt: Instant?) {
         var turn: String? = null
         var turnStartedAt: Instant? = null
         var waitingSince: Instant? = null
         var lastRequest: Pair<Int, Instant>? = null
-        /** False until a turn is seen to start, because GlyphKit may have been started in the middle of one. */
         var turnSeen = false
         var lastEventAt: Instant = Instant.now()
         val subagents = HashSet<String>()
@@ -38,7 +33,6 @@ class Integrations(private val projects: Projects, private val resumed: (source:
         if (body.length > MAX_CHARS) throw Refusal(ErrorCode.PROTOCOL_MALFORMED, "The event is too large")
         val json = GlyphJson.parseToJsonElement(body) as? JsonObject ?: throw Refusal(ErrorCode.PROTOCOL_MALFORMED, "Not a JSON object")
         return when (source) {
-            // The OpenCode plugin in this repository already uses the names of Claude Code's events.
             "claude-code", "codex", "opencode" -> listOfNotNull(agent(source, json, now))
             "antigravity" -> listOfNotNull(antigravity(json, now))
             "gradle" -> build(json)
@@ -46,7 +40,6 @@ class Integrations(private val projects: Projects, private val resumed: (source:
         }
     }
 
-    /** Claude Code and Codex send the same events with the same names. */
     @Synchronized
     private fun agent(source: String, json: JsonObject, now: Instant): Activity? {
         val sessionId = json.text("session_id")?.let(::safe) ?: return null
@@ -59,7 +52,6 @@ class Integrations(private val projects: Projects, private val resumed: (source:
         fun activity(type: EventType, id: String, task: String? = null, since: Instant? = null, properties: Map<String, String> = emptyMap()) =
             Activity("$key/$id", type, source, json.text("cwd")?.let(projects::alias), sessionId, task, now, since?.let { Duration.between(it, now).toMillis() }, properties = properties)
         fun ended(type: EventType, properties: Map<String, String> = emptyMap()): Activity? {
-            // A hook may send an agent back to work, and then its turn ends more than once.
             if (session.turn == null && session.turnSeen) return null
             val id = session.turn ?: turn ?: Ids.shortId()
             val since = session.turnStartedAt
@@ -67,11 +59,9 @@ class Integrations(private val projects: Projects, private val resumed: (source:
             return activity(type, "end/$id", since = since, properties = properties)
         }
         return when (event) {
-            // Compacting goes on with the same work.
             "SessionStart" -> if (json.text("source") == "compact") null else activity(EventType.AGENT_SESSION_STARTED, "session/${now.epochSecond / 2}")
             "SessionEnd" -> { sessions -= key; activity(EventType.AGENT_SESSION_COMPLETED, "session-end/${now.epochSecond / 2}", since = session.startedAt) }
             "UserPromptSubmit" -> {
-                // The same prompt reported twice, by hooks in two places, is one turn.
                 if (turn != null && turn == session.turn) return null
                 val id = turn ?: Ids.shortId()
                 session.turn = id; session.turnStartedAt = now; session.turnSeen = true; session.waitingSince = null
@@ -100,10 +90,6 @@ class Integrations(private val projects: Projects, private val resumed: (source:
         }
     }
 
-    /**
-     * Antigravity reports every call of the model instead of whole turns, and a subagent as a conversation
-     * of its own. It doesn't report that it waits for an approval, only that it asks a question.
-     */
     @Synchronized
     private fun antigravity(json: JsonObject, now: Instant): Activity? {
         val id = json.text("conversationId")?.let(::safe) ?: return null
@@ -134,7 +120,6 @@ class Integrations(private val projects: Projects, private val resumed: (source:
         }, now)
     }
 
-    /** What the Gradle plugin in this repository sends. */
     private fun build(json: JsonObject): List<Activity> {
         val id = json.text("build")?.let(::safe) ?: return emptyList()
         val outcome = json.text("event") ?: return emptyList()

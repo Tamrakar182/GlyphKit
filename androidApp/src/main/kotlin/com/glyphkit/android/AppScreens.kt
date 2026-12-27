@@ -37,11 +37,9 @@ import com.glyphkit.ui.DiagnosticsScreen
 import com.glyphkit.ui.InspectorScreen
 import com.glyphkit.ui.TraceScreen
 
-/** Three tabs, and full screens on top of them. Each screen is a short text, so it survives rotation and process death. */
 @Composable
 fun AppScreens(app: GlyphApplication, insets: PaddingValues, hardwareTest: @Composable (PaddingValues, back: () -> Unit) -> Unit) {
     var tab by rememberSaveable { mutableStateOf(0) }
-    // "", "test", "rules", "inspector", "diagnostics", "licences", "licence:<name>", "trace:<id>", "pattern:<id>" or "studio:<id>".
     var open by rememberSaveable { mutableStateOf("") }
     val id = open.substringAfter(':', "")
     var traceFrom by rememberSaveable { mutableStateOf("") }
@@ -81,7 +79,6 @@ fun AppScreens(app: GlyphApplication, insets: PaddingValues, hardwareTest: @Comp
     }
 }
 
-/** Lets the person choose where the file goes. */
 @Composable
 private fun rememberDiagnosticsSaver(): (Map<String, String>) -> Unit {
     val context = LocalContext.current

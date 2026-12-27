@@ -8,7 +8,6 @@ import com.glyphkit.glyphscript.GlyphScript
 import com.glyphkit.observability.api.ErrorCode
 import com.glyphkit.observability.api.TraceContext
 
-/** Plays one checked script on the phone and waits to hear how it went. */
 class Player(private val phones: Phones) {
     val phoneConnected: Boolean get() = phones.connection != null
 

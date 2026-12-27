@@ -16,13 +16,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 
-/**
- * The real lights, through Nothing's service.
- *
- * The SDK catches errors from that service and only writes them to the system log, and it ignores
- * calls made before it is registered. So a call that returns normally says little: whether light
- * appeared has to be asked of a person.
- */
 class NothingGlyphOutput(private val context: Context, private val device: DeviceProfile, private val observability: Observability) : GlyphOutput {
     override val name = "nothing-sdk"
     private val manager = GlyphManager.getInstance(context.applicationContext)
@@ -60,7 +53,6 @@ class NothingGlyphOutput(private val context: Context, private val device: Devic
         if (!connected) {
             val arrival = CompletableDeferred<Unit>().also { waiting = it }
             if (bound) runCatching { manager.unInit() }
-            // The SDK doesn't pass on whether the service exists, so a phone without it shows up as silence.
             val asked = runCatching { manager.init(callback); bound = true }
             if (asked.isFailure || withTimeoutOrNull(CONNECT_MS) { arrival.await() } == null) return failed(ErrorCode.SDK_DISCONNECTED)
         }
@@ -89,7 +81,6 @@ class NothingGlyphOutput(private val context: Context, private val device: Devic
     }
 
     override fun close() {
-        // Not turnOff(): that runs on another thread and could arrive after the session has closed.
         runCatching { manager.setFrameColors(IntArray(device.channelCount)) }
         runCatching { manager.closeSession() }
     }

@@ -5,7 +5,6 @@ import kotlinx.serialization.Serializable
 
 @Serializable enum class SessionState { WORKING, WAITING, IDLE }
 
-/** One open conversation with an agent, as its events describe it. */
 @Serializable
 data class LiveSession(
     val sessionId: String,
@@ -13,7 +12,6 @@ data class LiveSession(
     val project: String? = null,
     val state: SessionState = SessionState.IDLE,
     val startedAt: Timestamp,
-    /** When it entered [state]. */
     val since: Timestamp,
     val lastEventAt: Timestamp,
     val subagents: Int = 0,

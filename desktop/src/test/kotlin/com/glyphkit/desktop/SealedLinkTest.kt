@@ -13,14 +13,12 @@ import kotlin.test.*
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.first
 
-/** The way through the cable, seen by a program that got in between. */
 class SealedLinkTest {
     private val rig = Rig()
     @AfterTest fun close() = rig.close()
 
     private suspend fun pairOnly() { rig.connect(); rig.phone.stop(); withTimeout(5_000) { while (rig.daemon.phones.connection != null) delay(10) } }
 
-    /** Passes everything on and keeps what the computer said. */
     private inner class Tap : AutoCloseable {
         private val server = ServerSocket(0, 5, InetAddress.getByName("127.0.0.1"))
         val port = server.localPort
@@ -58,7 +56,6 @@ class SealedLinkTest {
         }
     }
 
-    /** A phone app written by hand, to say things the real one never would. */
     private inner class Raw : WebSocket.Listener {
         val texts = LinkedBlockingQueue<String>(); val closed = CompletableFuture<Int>(); val binary = LinkedBlockingQueue<Int>()
         val socket: WebSocket = HttpClient.newHttpClient().newWebSocketBuilder().buildAsync(URI("ws://127.0.0.1:${rig.port}/device"), this).join()

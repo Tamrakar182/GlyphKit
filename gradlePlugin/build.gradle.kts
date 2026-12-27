@@ -1,4 +1,3 @@
-// In Java and without dependencies, because it is loaded into other people's builds.
 plugins { `java-gradle-plugin` }
 
 gradlePlugin {

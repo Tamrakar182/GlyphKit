@@ -1,4 +1,3 @@
-# The Homebrew cask for the Mac window. scripts/cask.sh fills in the version and the checksum.
 cask "glyphkit-app" do
   version "@VERSION@"
   sha256 "@SHA256@"
@@ -9,7 +8,6 @@ cask "glyphkit-app" do
   homepage "https://github.com/Tamrakar182/GlyphKit"
 
   depends_on arch: :arm64
-  # The desktop agent, which the window shows.
   depends_on formula: "tamrakar182/tap/glyphkit"
   depends_on :macos
 

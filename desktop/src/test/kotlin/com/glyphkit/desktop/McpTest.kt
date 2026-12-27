@@ -34,7 +34,6 @@ class McpTest {
         assertEquals(emptySet(), wanted.toSet() - names.toSet()); assertEquals(names.size, names.toSet().size)
     }
 
-    /** Workflow A of the specification, from the request to the custom pattern playing. */
     @Test fun `an agent designs, the person chooses, and it plays the next time the agent works`() = runBlocking<Unit> {
         rig.connect()
         val suggested = rig.call("glyph_preview_variations", three).ok().jsonObject
@@ -58,7 +57,6 @@ class McpTest {
         until("other agents keep theirs") { rig.engine.state().playing?.patternId == "agent-activity" }
     }
 
-    /** Workflow B: why did nothing light up? */
     @Test fun `diagnosis names the verified cause`() = runBlocking<Unit> {
         suspend fun diagnose(): Diagnosis = GlyphJson.decodeFromJsonElement(rig.call("glyph_diagnose_event", """{"source":"gradle"}""", "codex").ok())
         assertEquals("NOT_FOUND", diagnose().outcome)

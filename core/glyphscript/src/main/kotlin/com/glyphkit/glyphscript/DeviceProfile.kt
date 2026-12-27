@@ -7,33 +7,24 @@ import kotlinx.serialization.Serializable
 
 @Serializable data class Point(val x: Float, val y: Float)
 
-/** One light, drawn as a line through [path] with round ends. */
 @Serializable data class ChannelShape(val index: Int, val name: String, val zone: String, val path: List<Point>)
 
-/**
- * The lights of one phone. Coordinates are in [width] by [height] units seen from the back,
- * measured from the picture in Nothing's developer kit.
- */
 @Serializable
 data class DeviceProfile(
     val id: String,
     val label: String,
-    /** `Build.MODEL` values. */
     val models: List<String>,
     val width: Float,
     val height: Float,
     val strokeWidth: Float,
     val channels: List<ChannelShape>,
-    /** Channel indices in the order effects travel along them. */
     val groups: Map<String, List<Int>>,
-    /** The level the SDK itself uses for "on". Nothing states no maximum. */
     val fullLevel: Int = 4000,
     val maxUpdatesPerSecond: Int = 60,
 ) {
     val channelCount: Int get() = channels.size
     val zones: Map<String, List<Int>> get() = channels.groupBy({ it.zone }, { it.index })
 
-    /** Reads targets such as `ARC`, `C5`, `C1-C8`, `A,B` or a name from [custom]. Null when unknown. */
     fun resolve(target: String, custom: Map<String, String> = emptyMap(), depth: Int = 0): List<Int>? {
         if (depth > 4) return null
         val result = LinkedHashSet<Int>()

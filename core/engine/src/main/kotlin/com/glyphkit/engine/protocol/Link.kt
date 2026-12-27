@@ -21,17 +21,12 @@ import kotlinx.serialization.Serializable
 
 @Serializable enum class MessageDirection { SENT, RECEIVED }
 
-/** One line in the network inspector. It never holds the content. */
 @Serializable
 data class LinkRecord(
     val at: Timestamp, val direction: MessageDirection, val messageId: String, val type: String, val bytes: Int,
     val attempt: Int = 1, val roundTripMs: Double? = null, val errorCode: ErrorCode? = null, val traceId: String? = null,
 )
 
-/**
- * Reliable messages over any connection that carries text. A message that needs an answer is sent
- * again until it is confirmed, and the other side acts on it only once.
- */
 class Link(
     private val observability: Observability,
     scope: CoroutineScope,
@@ -39,30 +34,23 @@ class Link(
     private val timeoutMs: Long = 1_500,
     private val attempts: Int = 3,
     private val nanos: () -> Long = System::nanoTime,
-    /** Acts on a message and returns the problem, or null. */
     private val onMessage: suspend (Envelope) -> ErrorCode?,
 ) {
     private val metrics = observability.metrics
     private val waiting = ConcurrentHashMap<String, CompletableDeferred<Message.Ack>>()
     private val inbox = Channel<Envelope>(256)
     private val history = ArrayDeque<LinkRecord>()
-    /** Message id to its answer, or null while it is still being worked on. */
     private val handled = object : LinkedHashMap<String, Message.Ack?>() {
         override fun removeEldestEntry(eldest: Map.Entry<String, Message.Ack?>) = size > 1_000
     }
 
-    // Apart from reading, so a handler may itself wait for an answer. In order, so a stop can't overtake a play.
     private val worker = scope.launch { for (envelope in inbox) handle(envelope) }
 
-    /** Newest first. */
     fun recent(): List<LinkRecord> = synchronized(history) { history.toList() }
 
-    /** Sends without asking for confirmation. */
     suspend fun send(message: Message, trace: TraceContext? = null) = write(Envelope(traceparent = trace?.toTraceparent(), body = message), 1)
 
-    /** Sends and waits until the other side has confirmed. Returns the problem, or null. */
     suspend fun request(message: Message, trace: TraceContext? = null): ErrorCode? {
-        // A trace per heartbeat would bury the ones worth reading.
         val tracer = if (message is Message.Ping) Tracer.None else observability.tracer
         val span = tracer.start("Transport message sent", trace, mapOf("messageType" to name(message)))
         val envelope = Envelope(traceparent = span.context.toTraceparent(), needsAck = true, body = message)
@@ -75,7 +63,6 @@ class Link(
                 write(envelope, attempt)
                 val ack = withTimeoutOrNull(timeoutMs) { answer.await() } ?: continue
                 val took = (nanos() - before) / 1e6
-                // After a repeat it is unknown which copy was answered, so the time means nothing.
                 if (attempt == 1) metrics.record(Metric.TRANSPORT_ROUND_TRIP, took)
                 note(LinkRecord(Instant.now(), MessageDirection.RECEIVED, envelope.id, "ack", 0, attempt, took.takeIf { attempt == 1 }, ack.errorCode, span.context.traceId))
                 span.attribute("attempts", attempt).attribute("roundTripMs", took.takeIf { attempt == 1 })
@@ -97,7 +84,6 @@ class Link(
         }
     }
 
-    /** Hand every incoming text to this. It returns quickly. */
     suspend fun receive(text: String): Decoded {
         val decoded = Wire.decode(text)
         if (decoded is Decoded.Rejected) {
@@ -118,7 +104,6 @@ class Link(
         }
         if (repeated) {
             metrics.count(Metric.TRANSPORT_DUPLICATES)
-            // The first answer may have been lost, so it is given again.
             synchronized(handled) { handled[envelope.id] }?.let { write(Envelope(body = it), 1) }
         } else if (inbox.trySend(envelope).isFailure) {
             synchronized(handled) { handled -= envelope.id }
@@ -127,7 +112,6 @@ class Link(
         return decoded
     }
 
-    /** For a message that [Seal] couldn't open. The connection can't be trusted after it. */
     fun unsealed(): ErrorCode {
         observability.analytics.track(EventType.MESSAGE_REJECTED, errorCode = ErrorCode.TRANSPORT_AUTH_FAILED, properties = mapOf("reason" to "Not sealed by the paired device"))
         return ErrorCode.TRANSPORT_AUTH_FAILED
@@ -156,7 +140,6 @@ class Link(
         } catch (error: CancellationException) {
             throw error
         } catch (_: Exception) {
-            // The other side asks again if the connection comes back.
         }
     }
 

@@ -26,10 +26,6 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 
-/**
- * Checks requests, decides what plays, and sends frames to [output]. Safe to call from any thread.
- * [onReport] is called from inside the engine and must return quickly.
- */
 class GlyphEngine(
     private val observability: Observability,
     private val output: GlyphOutput,
@@ -55,13 +51,11 @@ class GlyphEngine(
     @Volatile var settings: PlaybackSettings = initialSettings; private set
 
     private val _frame = MutableStateFlow(FloatArray(device.channelCount))
-    /** Brightness per channel as last handed over, from 0 to 1, for drawing a live preview. */
     val frame: StateFlow<FloatArray> = _frame.asStateFlow()
 
     private val _hardware = MutableStateFlow(HardwareState(output.name, device.id))
     val hardware: StateFlow<HardwareState> = _hardware.asStateFlow()
 
-    /** Starts playing. Cancel the returned job to turn the lights off and stop for good. */
     fun start(): Job {
         check(started.compareAndSet(false, true)) { "The engine is already running" }
         return scope.launch {
@@ -89,7 +83,6 @@ class GlyphEngine(
             span.attribute("reason", blocked).end(SpanStatus.SUPPRESSED)
             return Submission(request.id, false, suppressed = blocked)
         }
-        // Always checked here too, whatever the sender claims to have checked.
         val compiled = GlyphScripts.compile(request.script, device, now.safety)
         val pattern = compiled.pattern
         if (pattern == null) {
@@ -125,12 +118,10 @@ class GlyphEngine(
         return Submission(request.id, true, position)
     }
 
-    /** Ends what [key] stands for, because it is over. */
     fun finish(key: String): Boolean = remove(EndReason.NO_LONGER_NEEDED) { it.request.key == key }
 
     fun cancel(requestId: String): Boolean = remove(EndReason.STOPPED) { it.request.id == requestId }
 
-    /** The immediate stop: ends what is playing and empties the queue. The lights are off within a frame. */
     fun stopAll(): Boolean = remove(EndReason.STOPPED) { true }
 
     private fun remove(reason: EndReason, matches: (Playback) -> Boolean): Boolean {
@@ -144,13 +135,11 @@ class GlyphEngine(
         return any
     }
 
-    /** Changes the values patterns react to: those of one [key], or shared ones when it is null. */
     fun update(key: String?, inputs: Map<RuntimeInput, Double>) = synchronized(lock) {
         if (key == null) sharedInputs += inputs
         else scheduler.all().filter { it.request.key == key }.forEach { it.inputs += inputs }
     }
 
-    /** Applies at once. What is playing under older, looser limits is stopped. */
     fun update(change: (PlaybackSettings) -> PlaybackSettings) {
         val before = settings
         val after = change(before)
@@ -177,7 +166,6 @@ class GlyphEngine(
 
     private fun isCurrent(playback: Playback) = synchronized(lock) { scheduler.current === playback }
 
-    /** One broken playback must not take the engine down. */
     private suspend fun guard(playback: Playback) {
         try {
             play(playback)
@@ -217,7 +205,6 @@ class GlyphEngine(
             if (playback.playedMs >= limitMs) return finish(playback, EndReason.TIME_LIMIT)
             if (request.origin != Origin.USER && settings.quietHours.enabled && settings.quietHours.covers(clock().toLocalTime())) return finish(playback, EndReason.STOPPED)
 
-            // Timing every frame would cost more than it tells.
             val measured = playback.frames % MEASURE_EVERY == 0L
             val before = if (measured) System.nanoTime() else 0
             val light = playback.run.frame(playback.playedMs, parameters(playback, stepMs))
@@ -248,7 +235,6 @@ class GlyphEngine(
                 playback.skipped += missed
                 deadline += missed * frameNanos
             }
-            // Always gives way, so a slow phone can still be stopped.
             delay(maxOf(left, 1_000_000).nanoseconds)
         }
     }
@@ -278,7 +264,6 @@ class GlyphEngine(
         if (lit) playback.activeMs += stepMs
     }
 
-    /** Tries a few times, then gives up on this playback. Returns false when it should not go on. */
     private suspend fun openSession(playback: Playback): Boolean {
         if (sessionOpen) return true
         var wait = FIRST_RETRY
@@ -309,7 +294,6 @@ class GlyphEngine(
                 finish(playback, EndReason.HARDWARE_FAILED, error)
                 return false
             }
-            // A stop during the wait must be noticed at once.
             withTimeoutOrNull(wait.milliseconds) { while (isCurrent(playback)) wake.receive() }
             wait *= 2
         }
@@ -330,11 +314,9 @@ class GlyphEngine(
     private fun failed(error: ErrorCode, frames: Int = 0) {
         val state = _hardware.value
         _hardware.value = state.copy(lastError = error, lastErrorAt = clock().toInstant(), failedFrames = state.failedFrames + frames)
-        // The first failure of a run is news; the total is in the metrics.
         if (frames > 0 && state.lastError != error) observability.analytics.track(EventType.GLYPH_FRAME_SUBMISSION_FAILED, errorCode = error, properties = mapOf("failedFrames" to state.failedFrames + frames))
     }
 
-    /** Values glide to their new setting, so a jump in progress doesn't look like a glitch. */
     private fun parameters(playback: Playback, stepMs: Double): Map<String, Double> {
         val specs = playback.pattern.script.parameters
         if (specs.isEmpty()) return emptyMap()

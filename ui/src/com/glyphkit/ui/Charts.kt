@@ -55,7 +55,6 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import kotlin.math.roundToInt
 
-/** Greys that differ in lightness, so colour-blind readers can tell them apart, and red only for trouble. A colour always belongs to the same thing. */
 object Hue {
     val first = Color(0xFFF2F2F2)
     val second = Color(0xFF8C8C8C)
@@ -64,7 +63,6 @@ object Hue {
     val warning = Color(0xFFFFC700)
     val critical = Color(0xFFE5333B)
     val grid = Color(0x26FFFFFF)
-    /** From nearly nothing to a lot. */
     val amount = listOf(0xFF555555, 0xFF757575, 0xFF969696, 0xFFB7B7B7, 0xFFD8D8D8, 0xFFFFFFFF).map(::Color)
     fun source(name: String) = when (name) { "claude-code" -> first; "codex" -> second; else -> third }
 }
@@ -78,10 +76,8 @@ fun length(seconds: Double): String = when {
     else -> "${(seconds / 3600).toInt()} h ${(seconds % 3600 / 60).toInt()} min"
 }
 
-/** What a chart says about the spot a person points at, and a trace to look closer. */
 data class Readout(val text: String, val traceId: String? = null)
 
-/** A titled card. Every chart can also be read as a table. */
 @Composable
 fun ChartCard(title: String, table: List<Pair<String, String>>, empty: String, openTrace: (String) -> Unit = {}, legend: List<Pair<Color, String>> = emptyList(), chart: @Composable (show: (Readout?) -> Unit) -> Unit) {
     var asTable by remember { mutableStateOf(false) }
@@ -127,7 +123,6 @@ fun Legend(entries: List<Pair<Color, String>>) = FlowRow(horizontalArrangement =
     }
 }
 
-/** Follows a finger or the mouse without taking the gesture away from scrolling. */
 @Composable
 private fun Modifier.probe(at: (Offset, Size) -> Unit): Modifier {
     val latest by rememberUpdatedState(at)
@@ -141,7 +136,6 @@ private fun Modifier.probe(at: (Offset, Size) -> Unit): Modifier {
     }
 }
 
-/** The labels under a chart: where it begins and ends. */
 @Composable
 private fun Ends(from: String, to: String) = Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) {
     Text(from, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -153,7 +147,6 @@ private fun Top(text: String) = Text(text, style = MaterialTheme.typography.labe
 
 private fun DrawScope.baseline() = drawLine(Hue.grid, Offset(0f, size.height), Offset(size.width, size.height), 1.dp.toPx())
 
-/** Days from left to right, hours from top to bottom. */
 @Composable
 fun ActivityHeatmap(days: List<DayActivity>, show: (Readout?) -> Unit) {
     val most = days.maxOf { it.counts.max() }.coerceAtLeast(1)
@@ -177,7 +170,6 @@ fun ActivityHeatmap(days: List<DayActivity>, show: (Readout?) -> Unit) {
     }
 }
 
-/** One column per build. A failed one has another colour and a cross on top. */
 @Composable
 fun BuildColumns(builds: List<BuildPoint>, show: (Readout?) -> Unit) {
     val shown = builds.takeLast(40)
@@ -208,7 +200,6 @@ fun BuildColumns(builds: List<BuildPoint>, show: (Readout?) -> Unit) {
     }
 }
 
-/** One lane per tool and project, with each turn where and as long as it was. */
 @Composable
 fun TurnTimeline(turns: List<Stretch>, show: (Readout?) -> Unit) {
     val lanes = turns.groupBy { it.source to it.project }.entries.sortedByDescending { it.value.size }.take(6)
@@ -235,7 +226,6 @@ fun TurnTimeline(turns: List<Stretch>, show: (Readout?) -> Unit) {
     }
 }
 
-/** Lines over time that share one scale. With [steps], a value holds until the next one. */
 @Composable
 fun Lines(series: List<Triple<String, Color, List<Point>>>, unit: String, show: (Readout?) -> Unit, steps: Boolean = false) {
     val points = series.flatMap { it.third }
@@ -268,7 +258,6 @@ fun Lines(series: List<Triple<String, Color, List<Point>>>, unit: String, show: 
 
 fun number(value: Double): String = if (value >= 100 || value == value.toLong().toDouble()) "%,.0f".format(value) else "%.1f".format(value)
 
-/** Named amounts, largest first. */
 @Composable
 fun Bars(items: List<NamedCount>, color: Color = Hue.first, limit: Int = 8, choose: ((NamedCount) -> Unit)? = null) {
     val most = items.maxOf { it.count }.coerceAtLeast(1)
@@ -288,7 +277,6 @@ fun Bars(items: List<NamedCount>, color: Color = Hue.first, limit: Int = 8, choo
     }
 }
 
-/** One whole in parts. */
 @Composable
 fun Parts(parts: List<Triple<String, Long, Color>>) {
     val present = parts.filter { it.second > 0 }
@@ -298,10 +286,6 @@ fun Parts(parts: List<Triple<String, Long, Color>>) {
     }
 }
 
-/**
- * The steps of a trace as bars. Computer and phone have clocks that aren't in step, so each gets
- * its own group that starts at its own zero.
- */
 @Composable
 fun Waterfall(spans: List<SpanRecord>, chosen: SpanRecord?, choose: (SpanRecord) -> Unit) {
     val parents = remember(spans) { spans.associate { it.spanId to it.parentSpanId } }

@@ -17,7 +17,6 @@ class LinkTest {
 
     @AfterTest fun close() = o.close()
 
-    /** Two ends joined in memory. [lose] says which of the texts sent so far disappears. */
     private fun TestScope.pair(answer: ErrorCode? = null, lose: (from: String, count: Int) -> Boolean = { _, _ -> false }): Link {
         val scope = CoroutineScope(backgroundScope.coroutineContext)
         lateinit var phone: Link

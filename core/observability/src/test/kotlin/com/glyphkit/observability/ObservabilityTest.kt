@@ -103,7 +103,7 @@ class ObservabilityTest {
     @Test fun `percentiles are close and hours follow zones with odd offsets`() {
         val zone = ZoneId.of("Asia/Kathmandu")
         val store = AggregateStore(null, zone)
-        val now = Instant.parse("2026-12-24T18:20:00Z") // 00:05 local time
+        val now = Instant.parse("2026-12-24T18:20:00Z")
         for (i in 1..1000) store.add("m", "", i.toDouble(), true, now)
         store.add("m", "", 5e6, true, now.minusSeconds(600))
         val total = store.total("m", TimeWindow.of(TimeRange.TODAY, now, zone))

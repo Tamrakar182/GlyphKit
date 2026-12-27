@@ -12,7 +12,6 @@ import java.util.concurrent.atomic.AtomicLong
 import kotlin.concurrent.thread
 import kotlinx.serialization.KSerializer
 
-/** The newest [capacity] items, safe to use from any thread. */
 class RingBuffer<T>(private val capacity: Int) {
     private val items = ArrayDeque<T>()
     private val listeners = CopyOnWriteArrayList<(T) -> Unit>()
@@ -25,7 +24,6 @@ class RingBuffer<T>(private val capacity: Int) {
         for (listener in listeners) runCatching { listener(item) }
     }
 
-    /** Puts [older] before what is already here, for loading history after start. */
     fun prepend(older: List<T>) = synchronized(items) {
         for (item in older.asReversed()) {
             if (items.size == capacity) break
@@ -42,10 +40,6 @@ class RingBuffer<T>(private val capacity: Int) {
     }
 }
 
-/**
- * Runs all disk work on one background thread. Callers never wait: when the queue is full the
- * work is dropped and counted, because losing a log is better than stalling an animation.
- */
 class BackgroundWriter(name: String, capacity: Int = 8_192) : AutoCloseable {
     private val queue = ArrayBlockingQueue<() -> Unit>(capacity)
     val dropped = AtomicLong()
@@ -66,7 +60,6 @@ class BackgroundWriter(name: String, capacity: Int = 8_192) : AutoCloseable {
         if (closed || !queue.offer(task)) dropped.incrementAndGet()
     }
 
-    /** Waits until everything queued so far is written, or [timeoutMs] passes. */
     fun flush(timeoutMs: Long = 2_000): Boolean {
         if (Thread.currentThread() === worker) return true
         val done = CountDownLatch(1)
@@ -80,7 +73,6 @@ class BackgroundWriter(name: String, capacity: Int = 8_192) : AutoCloseable {
     }
 }
 
-/** Append-only JSON lines in rotating files. Only call from the [BackgroundWriter] thread. */
 class RotatingFile<T>(
     private val directory: File,
     private val serializer: KSerializer<T>,
@@ -122,7 +114,6 @@ class RotatingFile<T>(
         }
     }
 
-    /** The newest [limit] readable entries, oldest first. Damaged lines are skipped. */
     fun load(limit: Int): List<T> {
         val result = ArrayDeque<T>()
         for (file in files().asReversed()) {
@@ -149,7 +140,6 @@ class RotatingFile<T>(
     }
 }
 
-/** Replaces [file] in one step, so a crash can't leave half a document behind. */
 fun writeAtomically(file: File, text: String) {
     file.parentFile?.mkdirs()
     val temporary = File(file.parentFile, ".${file.name}.tmp")

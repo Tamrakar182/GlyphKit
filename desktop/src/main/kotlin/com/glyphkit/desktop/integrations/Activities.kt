@@ -11,7 +11,6 @@ import com.glyphkit.observability.api.Metric
 import java.time.Duration
 import java.time.Instant
 
-/** Every activity passes through here on its way to the rules, so sessions and measurements see each one once. */
 class Activities(private val observability: Observability, private val automation: Automation) {
     private val sessions = LinkedHashMap<String, LiveSession>()
 
@@ -21,7 +20,6 @@ class Activities(private val observability: Observability, private val automatio
         return decision
     }
 
-    /** Working ones first. A session that went quiet without saying goodbye is dropped after a while. */
     @Synchronized
     fun sessions(now: Instant = Instant.now()): List<LiveSession> {
         sessions.values.removeIf { Duration.between(it.lastEventAt, now) > FORGET_AFTER }
@@ -67,7 +65,6 @@ class Activities(private val observability: Observability, private val automatio
         observability.metrics.gauge(Metric.AGENT_SUBAGENTS, sessions.values.sumOf { it.subagents }.toDouble())
     }
 
-    /** The person answered, so the agent goes on. [waitedMs] is how long it had to wait. */
     @Synchronized
     fun resumed(source: String, sessionId: String, waitedMs: Long) {
         observability.metrics.record(Metric.AGENT_WAITING, waitedMs / 1000.0, source)

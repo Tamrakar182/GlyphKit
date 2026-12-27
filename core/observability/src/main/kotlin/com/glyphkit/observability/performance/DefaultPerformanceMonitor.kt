@@ -4,7 +4,6 @@ import com.glyphkit.observability.api.Metric
 import com.glyphkit.observability.api.MetricsCollector
 import com.glyphkit.observability.api.PerformanceMonitor
 
-/** Create it as early as possible: startup is measured from its creation. */
 internal class DefaultPerformanceMonitor(private val metrics: MetricsCollector, private val node: String) : PerformanceMonitor {
     private val created = System.nanoTime()
     private var frames = 0
@@ -14,7 +13,6 @@ internal class DefaultPerformanceMonitor(private val metrics: MetricsCollector, 
 
     override fun startupFinished() = metrics.record(Metric.APP_STARTUP, (System.nanoTime() - created) / 1e6, node)
 
-    /** Reported once per 120 frames, because one record per frame would cost more than it tells. */
     @Synchronized
     override fun frameRendered(durationNanos: Long) {
         frames++

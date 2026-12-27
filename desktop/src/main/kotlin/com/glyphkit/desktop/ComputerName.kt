@@ -3,7 +3,6 @@ package com.glyphkit.desktop
 import java.net.InetAddress
 import java.util.concurrent.TimeUnit
 
-/** What the owner calls this computer. Many networks make the host name an address, which helps nobody. */
 val computerName: String by lazy {
     val chosen = if (System.getProperty("os.name").startsWith("Mac")) runCatching {
         val process = ProcessBuilder("scutil", "--get", "ComputerName").start()

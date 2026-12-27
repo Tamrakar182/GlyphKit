@@ -9,7 +9,6 @@ import kotlinx.serialization.Serializable
 @Serializable data class ProjectBody(val path: String, val name: String? = null)
 @Serializable data class ProjectName(val name: String)
 
-/** Turns a folder into a name that says nothing about it, unless the user chose one with `glyphkit project`. */
 class Projects(private val home: Home) {
     fun alias(path: String): String? {
         if (path.isBlank()) return null
@@ -23,13 +22,11 @@ class Projects(private val home: Home) {
         return ProjectName(alias(body.path) ?: "-")
     }
 
-    /** Keyed, so that nobody can guess folders and compare. */
     private fun hash(path: String): String {
         val mac = Mac.getInstance("HmacSHA256").apply { init(SecretKeySpec(home.token.toByteArray(), "HmacSHA256")) }
         return mac.doFinal(root(File(path)).path.toByteArray()).take(8).joinToString("") { "%02x".format(it) }
     }
 
-    /** The repository or build a folder belongs to, so working in a subfolder stays the same project. */
     private fun root(folder: File): File {
         val parents = generateSequence(runCatching { folder.canonicalFile }.getOrDefault(folder.absoluteFile)) { it.parentFile }.toList()
         return parents.firstOrNull { File(it, ".git").exists() }

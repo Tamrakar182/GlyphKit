@@ -43,21 +43,18 @@ data class InspectorQuery(
 @Serializable enum class Tone { NORMAL, GOOD, WARNING, BAD, MUTED }
 @Serializable data class Fact(val label: String, val value: String, val tone: Tone = Tone.NORMAL)
 
-/** One line in a tab. [facts] and [json] open when it is chosen; [json] is already redacted, so it can be copied. */
 @Serializable
 data class InspectorRow(
     val id: String, val title: String, val at: Timestamp? = null, val subtitle: String? = null, val tone: Tone = Tone.NORMAL,
     val traceId: String? = null, val facts: List<Fact> = emptyList(), val json: String? = null,
 )
 
-/** [state] is how things are now, [rows] what happened, newest first. [levels] are the lights as last sent, from 0 to 1. */
 @Serializable
 data class InspectorPage(
     val tab: InspectorTab, val state: List<Fact> = emptyList(), val rows: List<InspectorRow> = emptyList(), val levels: List<Float>? = null,
     val sources: List<String> = emptyList(), val projects: List<String> = emptyList(),
 )
 
-/** What the inspector can see besides the records. On the phone some of it isn't there. */
 class InspectorSources(
     val phone: suspend () -> Pair<SchedulerState, HardwareState>? = { null },
     val traffic: () -> List<LinkRecord> = { emptyList() },
@@ -66,7 +63,6 @@ class InspectorSources(
     val rules: () -> List<Rule> = { emptyList() },
 )
 
-/** Fills the inspector's tabs. The same on the computer and, for its own records, on the phone. */
 class Inspector(private val source: LocalObservability, private val more: InspectorSources) {
     private val queries = Queries(source)
 
@@ -151,7 +147,6 @@ class Inspector(private val source: LocalObservability, private val more: Inspec
         )
     }
 
-    /** "Event received" says little in a list, so the event itself is added. */
     private fun traceTitle(id: String, name: String): String {
         val root = queries.trace(id).firstOrNull() ?: return name
         return root.attributes["event"]?.let { "$it from ${root.attributes["source"]}" } ?: root.attributes["tool"]?.let { "$name: $it" } ?: root.attributes["patternId"]?.let { "$name: $it" } ?: name
@@ -184,7 +179,6 @@ class Inspector(private val source: LocalObservability, private val more: Inspec
     private fun tone(status: SpanStatus) = when (status) { SpanStatus.OK -> Tone.GOOD; SpanStatus.ERROR -> Tone.BAD; SpanStatus.SUPPRESSED -> Tone.WARNING; SpanStatus.CANCELLED -> Tone.MUTED }
 }
 
-/** Where the Analytics and Inspector screens get their content. Null means it couldn't be reached. */
 interface InsightSource {
     suspend fun dashboard(range: TimeRange): Dashboard?
     suspend fun page(query: InspectorQuery): InspectorPage?

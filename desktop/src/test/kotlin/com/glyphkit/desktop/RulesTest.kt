@@ -41,7 +41,6 @@ class RulesTest {
         refused("build-success") { it.copy(minDurationMs = -1) }
         refused("build-success") { it.copy(minDurationMs = 20_000, maxDurationMs = 10_000) }
         assertEquals(ErrorCode.PATTERN_NOT_FOUND, assertFailsWith<Refusal> { change("build-success") { it.copy(patternId = "nope") } }.errorCode)
-        // One that repeats is right for something that ends.
         change("agent-working") { it.copy(patternId = "slow-orbit") }; assertEquals("slow-orbit", rule("agent-working").patternId)
     }
 

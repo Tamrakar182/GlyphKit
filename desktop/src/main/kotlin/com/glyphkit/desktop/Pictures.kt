@@ -18,13 +18,11 @@ import kotlinx.serialization.Serializable
 
 @Serializable enum class PictureStyle { PHONE, GLYPHS_ONLY }
 
-/** Draws patterns the way the phone app does, from the same evaluator and the same measurements. */
 object Pictures {
     private val background = Color(0x0E0E10)
     private val text = Color(0xD0D0D4)
     private val faint = Color(0x8A8A90)
 
-    /** The part of the back that holds the lights, with a margin. */
     private const val GLYPH_HEIGHT = 440f
 
     fun frame(pattern: CompiledPattern, atMs: Double, style: PictureStyle, parameters: Map<String, Double> = emptyMap()): ByteArray {
@@ -34,7 +32,6 @@ object Pictures {
         return png(image)
     }
 
-    /** Frames spread evenly over [spanMs], in reading order. */
     fun contactSheet(pattern: CompiledPattern, frames: Int, columns: Int, times: Boolean, style: PictureStyle, spanMs: Double, parameters: Map<String, Double> = emptyMap()): ByteArray {
         val cell = (1200 / columns).coerceIn(110, 300)
         val gap = 12
@@ -54,7 +51,6 @@ object Pictures {
         return png(image)
     }
 
-    /** One row per pattern: a strip of frames, then its heatmap. */
     fun comparison(patterns: List<CompiledPattern>, spanMs: (CompiledPattern) -> Double): ByteArray {
         val cell = 110
         val frames = 7
@@ -74,7 +70,6 @@ object Pictures {
         return png(image)
     }
 
-    /** Light over time, one row per channel in the order effects travel. */
     fun heatmap(pattern: CompiledPattern, spanMs: Double): ByteArray {
         val left = 48
         val row = 14
@@ -88,7 +83,6 @@ object Pictures {
         return png(image)
     }
 
-    /** Average and highest brightness of each channel. */
     fun brightness(pattern: CompiledPattern, spanMs: Double): ByteArray {
         val order = pattern.device.groups.getValue("ALL")
         val samples = List(240) { pattern.sample(spanMs * it / 240) }
@@ -162,7 +156,6 @@ object Pictures {
         val g = createGraphics()
         g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON)
         g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON)
-        // Without this, short strokes snap to whole pixels and the arc looks ragged.
         g.setRenderingHint(RenderingHints.KEY_STROKE_CONTROL, RenderingHints.VALUE_STROKE_PURE)
         g.color = background
         g.fillRect(0, 0, width, height)

@@ -31,18 +31,15 @@ To make an animation: read glyph_get_animation_schema and glyph_get_effect_catal
 
 To find out why the lights did or didn't react: call glyph_diagnose_event. Report what it shows, and name what is missing instead of guessing."""
 
-/** Speaks MCP on standard input and output, and passes each call to the desktop agent. */
 class McpServer(private val tools: List<ToolInfo>, private val call: (ToolCall) -> ToolAnswer?, private val changed: (ClientChange) -> Unit) {
     @Volatile private var client: String? = null
 
     suspend fun run(input: InputStream = System.`in`, output: OutputStream = System.out) {
-        // Anything else printed there would break the protocol.
         System.setOut(System.err)
         val server = Server(Implementation("glyphkit", VERSION), ServerOptions(ServerCapabilities(tools = ServerCapabilities.Tools(listChanged = false))), INSTRUCTIONS)
         val closed = CompletableDeferred<Unit>()
         for (tool in tools) {
             server.addTool(tool.name, tool.description, ToolSchema(properties = tool.properties, required = tool.required, defs = tool.defs), toolAnnotations = ToolAnnotations(readOnlyHint = !tool.changes, destructiveHint = false, openWorldHint = false)) { request ->
-                // Since protocol 2026-07-28 there is no greeting. Every request carries the client's name instead.
                 val sender = (request.params.meta?.json?.get("io.modelcontextprotocol/clientInfo") as? JsonObject)?.get("name") as? JsonPrimitive
                 result(withContext(Dispatchers.IO) { met(sender?.contentOrNull); call(ToolCall(client ?: "unnamed", tool.name, request.params.arguments ?: JsonObject(emptyMap()))) })
             }

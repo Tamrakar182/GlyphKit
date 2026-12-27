@@ -1,6 +1,4 @@
 #!/bin/sh
-# Tests and builds what Homebrew installs, with the formula for it, into build/release.
-# It publishes nothing: .github/workflows/release.yml does, for a pushed tag.
 set -eu
 cd "$(dirname "$0")/.."
 repo=Tamrakar182/GlyphKit

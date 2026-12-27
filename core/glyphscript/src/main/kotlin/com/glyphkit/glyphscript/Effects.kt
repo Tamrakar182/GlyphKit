@@ -40,7 +40,6 @@ private fun bezier(x1: Double, y1: Double, x2: Double, y2: Double, x: Double): D
     return at(y1, y2, (low + high) / 2)
 }
 
-/** The same seed always gives the same number, on every machine. */
 internal fun noise(seed: Long, a: Int, b: Int): Double {
     var z = seed * -0x61c8864680b583ebL + a * 0x4cf5ad432745937fL + b * 0x2545f4914f6cdd1dL
     z = (z xor (z ushr 30)) * -0x40a7b892e31b1a47L
@@ -50,7 +49,6 @@ internal fun noise(seed: Long, a: Int, b: Int): Double {
 }
 
 internal class EffectInput(
-    /** Position in the cycle, eased. May pass 1 a little with SPRING and OVERSHOOT. */
     val u: Double,
     val index: Int,
     val size: Int,
@@ -70,7 +68,6 @@ private fun glow(distance: Double, width: Double): Double {
     return if (d >= 1) 0.0 else (1 + cos(PI * d)) / 2
 }
 
-/** Brightness behind a moving head: 1 at the head, falling to 0 at the end of the tail. */
 private fun tail(behind: Double, length: Double): Double = when {
     behind <= -1 -> 0.0
     behind < 0 -> 1 + behind
@@ -82,7 +79,6 @@ private fun pulse(u: Double) = if (u !in 0.0..1.0) 0.0 else if (u < 0.18) sin(u 
 private fun fill(position: Double, index: Int) = (position - index).coerceIn(0.0, 1.0)
 private fun wrap(value: Double, size: Double) = ((value % size) + size) % size
 
-/** Light of one channel, from 0 to 1. */
 internal fun Effect.intensity(e: EffectInput): Double {
     val u = e.u
     val i = e.index
@@ -112,7 +108,6 @@ internal fun Effect.intensity(e: EffectInput): Double {
             maxOf(tail(behind, minOf(e.tail, gap - 1)), tail(behind - gap, 0.0))
         }
         Effect.SPARKLE -> {
-            // Each twinkle lasts at least 400 ms, so a fast cycle can't turn into a strobe.
             val slots = maxOf(1.0, floor(e.cycleMs / 500))
             val position = u * slots + noise(e.seed, i, -1)
             val slot = floor(position).toInt()
@@ -133,7 +128,6 @@ internal fun Effect.intensity(e: EffectInput): Double {
         Effect.HOLD -> 1.0
         Effect.COUNTDOWN -> fill((1 - u) * n, i)
         Effect.SCANNER -> {
-            // The tail is where the head has just been, so it folds correctly at the turns.
             val travelled = u * 2 * maxOf(last, 1.0)
             val lap = 2 * maxOf(last, 1.0)
             maxOf(tail(wrap(travelled - i + 1, lap) - 1, e.tail), tail(wrap(travelled - (lap - i) + 1, lap) - 1, e.tail))

@@ -67,7 +67,6 @@ fun AnalyticsScreen(source: InsightSource, insets: PaddingValues, openTrace: (St
         Chips(ranges.map { it.first }, range, { chosen -> ranges.first { it.first == chosen }.second }) { range = it }
         val projects = now?.activity?.let { it.builds.mapNotNull { build -> build.project } + it.turns.mapNotNull { turn -> turn.project } }.orEmpty().distinct().sorted()
         if (section == AnalyticsSection.ACTIVITY && projects.size > 1) Chips(listOf<String?>(null) + projects, project.takeIf { it in projects }, { it ?: "Every project" }) { project = it }
-        // A new grid for each section: a grid that is already laid out doesn't notice items added in its other columns.
         key(section, now == null) { LazyVerticalStaggeredGrid(StaggeredGridCells.Adaptive(340.dp), contentPadding = PaddingValues(top = 8.dp, bottom = insets.calculateBottomPadding()), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalItemSpacing = 12.dp) {
         if (now == null) item { Quiet(if (failed) "This can't be loaded. Is the desktop agent running?" else "Loading…") }
         else {
@@ -97,13 +96,11 @@ fun <T> Chips(options: List<T>, chosen: T, name: (T) -> String, choose: (T) -> U
 private fun Tile(label: String, value: String, detail: String? = null) = Card(Modifier.fillMaxSize(), shape = LocalRowShape.current, colors = CardDefaults.cardColors(MaterialTheme.colorScheme.surfaceContainerHigh)) {
     Column(Modifier.padding(16.dp)) {
         Text(label, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        // Dots are for numbers. A name in them would be hard to read.
         Text(value, style = if (value.length <= 9 && !value.first().isLetter()) MaterialTheme.typography.displaySmall else MaterialTheme.typography.titleLarge)
         if (detail != null) Text(detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
-/** Two tiles next to each other, so a phone's narrow column isn't one long list. */
 @Composable
 private fun Tiles(vararg tiles: Triple<String, String, String?>) = Group {
     for (pair in tiles.toList().chunked(2)) Row(Modifier.height(IntrinsicSize.Max), Arrangement.spacedBy(rowGap)) {

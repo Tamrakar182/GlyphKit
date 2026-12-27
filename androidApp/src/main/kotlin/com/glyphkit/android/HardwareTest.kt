@@ -44,7 +44,6 @@ data class CheckResult(
     val furthestStage: Stage,
     val ended: EndReason? = null,
     val errorCode: ErrorCode? = null,
-    /** What the person saw. Nothing else here proves that light appeared. */
     val verdict: Verdict? = null,
     val model: String = Build.MODEL,
     val android: Int = Build.VERSION.SDK_INT,
@@ -52,7 +51,6 @@ data class CheckResult(
 
 data class HardwareTestState(val running: HardwareCheck? = null, val results: Map<HardwareCheck, CheckResult> = emptyMap())
 
-/** Four short checks that answer what Nothing's documentation leaves open. */
 class HardwareTest(private val app: GlyphApplication) {
     private val file = File(app.filesDir, "hardware-test.json")
     private val _state = MutableStateFlow(HardwareTestState(results = load()))
@@ -71,14 +69,12 @@ class HardwareTest(private val app: GlyphApplication) {
     fun stop() = app.engine.stopAll()
 
     fun answer(check: HardwareCheck, verdict: Verdict) {
-        // On the simulator there is no light to have seen.
         val seen = verdict == Verdict.YES && app.profile != null
         change(check) { it.copy(verdict = verdict, furthestStage = if (seen) Stage.ILLUMINATION_CONFIRMED else it.furthestStage) }
         app.observability.logger("hardware-test").info("HARDWARE_CHECK_ANSWERED", "${check.name}: $verdict", attributes = mapOf("model" to Build.MODEL, "android" to Build.VERSION.SDK_INT))
         save()
     }
 
-    /** Average time for Nothing's SDK to take a frame, in milliseconds. */
     fun averageSubmitMs(): Double? = app.observability.aggregates.total(Metric.HARDWARE_FRAME_SUBMIT.name, TimeWindow.of(TimeRange.LAST_HOUR))
         .takeIf { it.count > 0 }?.percentile(0.5)
 
@@ -111,7 +107,6 @@ class HardwareTest(private val app: GlyphApplication) {
         }
         HardwareCheck.BRIGHTNESS -> {
             val levels = listOf(0.05, 0.2, 0.4, 0.7, 1.0)
-            // Two keyframes per level, a hair apart, make a step instead of a slope.
             val steps = levels.flatMapIndexed { i, level -> listOf(Keyframe(i / 5.0 + if (i == 0) 0.0 else 0.002, level), Keyframe((i + 1) / 5.0, level)) }
             GlyphScript(name = check.title, durationMs = 6000, tracks = listOf(Track("ALL", Effect.KEYFRAMES, keyframes = steps)))
         }

@@ -58,10 +58,6 @@ import kotlinx.serialization.Serializable
 @Serializable data class Health(val version: String, val protocolVersion: Int, val runningSince: Timestamp, val phoneConnected: Boolean, val hardware: HardwareState? = null, val errorsLastHour: Int, val crashesLastWeek: Int, val problems: List<String>)
 @Serializable data class SelfCheck(val name: String, val passed: Boolean, val detail: String)
 
-/**
- * What the records show about one event. A field is null when they don't show it, and then
- * [missing] says what would settle it.
- */
 @Serializable
 data class Diagnosis(
     val eventFound: Boolean,
@@ -71,7 +67,6 @@ data class Diagnosis(
     val transportDelivered: Boolean? = null,
     val animationScheduled: Boolean? = null,
     val framesSubmitted: Boolean? = null,
-    /** PLAYED, SUPPRESSED, FAILED, NO_RULE, DUPLICATE, NOT_FOUND or UNKNOWN. */
     val outcome: String,
     val reason: String? = null,
     val hint: String? = null,
@@ -131,7 +126,6 @@ class DiagnosticTools(
     private fun find(arguments: FindArguments): List<AnalyticsEvent> {
         val activity = setOf(EventCategory.AGENT, EventCategory.BUILD)
         return queries.events(EventFilter(TimeWindow.of(arguments.timeRange), setOfNotNull(arguments.eventType), arguments.source, arguments.project, arguments.sessionId), 5_000)
-            // Without a type, "the last event" means something a tool did, not our own bookkeeping.
             .filter { arguments.eventType != null || it.type.category in activity }
     }
 
@@ -208,7 +202,6 @@ class DiagnosticTools(
             missing += "The trace. It is kept for 7 days, and only while tracing is on."
             return done("UNKNOWN", null, null)
         }
-        // Rules first. Conditions are kept in memory; after a restart the log still has them.
         if (winner == null) {
             val held = decision?.evaluations?.filter { it.outcome != RuleOutcome.NOT_APPLICABLE }.orEmpty()
             for (rule in held) evidence += "Rule \"${rule.ruleName}\": ${rule.conditions.joinToString("; ")}"

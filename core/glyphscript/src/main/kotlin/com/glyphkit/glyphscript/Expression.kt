@@ -8,12 +8,7 @@ import kotlin.math.sqrt
 
 class ExpressionException(message: String) : Exception(message)
 
-/**
- * A numeric formula such as `0.5 + 0.15 * activeAgents`. It has no loops, assignments or access to
- * anything but the given variables, and its size is limited, so evaluating it always ends quickly.
- */
 class Expression private constructor(private val root: Node, val variables: Set<String>) {
-    /** Division by zero and other undefined results count as 0. */
     fun evaluate(values: (String) -> Double): Double = root.value(values).let { if (it.isFinite()) it else 0.0 }
 
     private fun interface Node { fun value(values: (String) -> Double): Double }

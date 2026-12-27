@@ -40,7 +40,6 @@ import com.glyphkit.observability.api.Severity
 import com.glyphkit.observability.api.SpanRecord
 import kotlinx.coroutines.delay
 
-/** A sign next to the words, so a state is never told by colour alone. */
 private fun sign(tone: Tone) = when (tone) { Tone.GOOD -> "✓ "; Tone.BAD -> "✕ "; Tone.WARNING -> "! "; else -> "" }
 
 @Composable
@@ -128,7 +127,6 @@ fun TraceScreen(source: InsightSource, id: String, insets: PaddingValues, back: 
     var spans by remember { mutableStateOf<List<SpanRecord>?>(null) }
     var chosen by remember { mutableStateOf<SpanRecord?>(null) }
     var failed by remember { mutableStateOf(false) }
-    // The phone's steps come a moment later, so a fresh trace is read a few times.
     LaunchedEffect(id) { repeat(5) { val next = source.trace(id); failed = next == null && spans == null; if (next != null) spans = next; delay(1_500) } }
     LazyColumn(contentPadding = insets, verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item {
@@ -152,7 +150,6 @@ fun TraceScreen(source: InsightSource, id: String, insets: PaddingValues, back: 
     }
 }
 
-/** Every file of a diagnostic bundle, to read before it is saved. Nothing here sends it anywhere. */
 @Composable
 fun DiagnosticsScreen(load: suspend () -> Map<String, String>?, insets: PaddingValues, save: (Map<String, String>) -> Unit, back: (() -> Unit)? = null) {
     var files by remember { mutableStateOf<Map<String, String>?>(null) }

@@ -10,7 +10,6 @@ import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.os.IBinder
 
-/** Keeps the app running while it isn't on screen. Its notification can stop the lights. */
 class GlyphService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 

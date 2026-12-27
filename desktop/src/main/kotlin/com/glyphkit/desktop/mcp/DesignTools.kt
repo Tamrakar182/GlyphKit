@@ -143,14 +143,12 @@ class DesignTools(private val library: Library, private val player: Player, priv
         },
         tool<PlayArguments>("glyph_preview_pattern", Permission.PREVIEW, "Plays a pattern on the phone's real lights, once. Look at a contact sheet first. The person's limits and quiet hours apply. The answer says whether frames were handed to the lights, never that light was seen.", changes = true) { arguments ->
             val script = pattern(arguments.patternId, arguments.script).script
-            // A preview that never ends would be a nuisance.
             val once = if (script.repeatCount == 0) script.copy(repeatCount = maxOf(1, 6_000 / script.durationMs)) else script
             observability.analytics.track(EventType.PATTERN_PREVIEWED, EventContext(trace), properties = mapOf("patternId" to (script.id ?: script.name), "output" to "phone"))
             reply(player.play(once, Origin.AGENT, Priority.NORMAL, trace))
         },
         tool<SuggestArguments>("glyph_preview_variations", Permission.DESIGN, "Puts 1 to 6 patterns side by side in the phone app, where the person can compare, try, save or reject them. Ask for their choice with glyph_get_preview_feedback; nothing is pushed to you.", changes = true) { arguments ->
             need(arguments.scripts.size in 1..6, "Give 1 to 6 scripts")
-            // All are checked before any is added, so a mistake doesn't leave half a set behind.
             val scripts = arguments.scripts.map { pattern(null, it).script }
             val batch = Ids.shortId()
             val items = scripts.map { library.add(it, client, ItemStatus.SUGGESTED, arguments.note.take(120).ifEmpty { "Suggested" }, batch, EventContext(trace)) }
@@ -224,7 +222,6 @@ class DesignTools(private val library: Library, private val player: Player, priv
     private fun Caller.pictured(pattern: CompiledPattern, kind: String) =
         observability.analytics.track(EventType.MCP_PREVIEW_GENERATED, EventContext(trace), properties = mapOf("client" to client, "patternId" to (pattern.script.id ?: pattern.script.name), "kind" to kind))
 
-    /** One play is enough to see it, unless every other play runs backwards. */
     private fun span(pattern: CompiledPattern) = pattern.playMs * if (pattern.script.playback == Playback.ALTERNATE && pattern.script.repeatCount != 1) 2 else 1
 
     private fun info(item: LibraryItem) = item.script.run { PatternInfo(item.id, name, description, item.author, item.status, durationMs, repeatCount, item.current, item.favourite) }

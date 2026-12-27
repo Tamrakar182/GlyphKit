@@ -62,7 +62,6 @@ class MainActivity : ComponentActivity() {
                 Surface(Modifier.fillMaxSize()) {
                     val safe = WindowInsets.safeDrawing.asPaddingValues()
                     val insets = PaddingValues(16.dp, safe.calculateTopPadding() + 16.dp, 16.dp, safe.calculateBottomPadding() + 16.dp)
-                    // Android only lets an app start this while it is on screen, so it starts as soon as there is a computer.
                     val connection by app.client.state.collectAsState()
                     LaunchedEffect(connection is ConnectionState.NotPaired) {
                         if (connection is ConnectionState.NotPaired) GlyphService.stop(this@MainActivity) else GlyphService.start(this@MainActivity)

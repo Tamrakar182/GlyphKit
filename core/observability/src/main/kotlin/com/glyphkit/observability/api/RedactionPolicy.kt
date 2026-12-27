@@ -1,6 +1,5 @@
 package com.glyphkit.observability.api
 
-/** Removes private values before anything is stored. Applied to every record, local or remote. */
 interface RedactionPolicy {
     fun value(key: String, value: String): String
     fun text(text: String): String
@@ -33,7 +32,6 @@ object DefaultRedaction : RedactionPolicy {
         Regex("""\bAIza[A-Za-z0-9_-]{30,}""") to REDACTED,
         Regex("""\bAKIA[A-Z0-9]{16}\b""") to REDACTED,
         Regex("""\beyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+""") to REDACTED,
-        // Trace ids are 32 hex digits, so only longer runs count as keys.
         Regex("""\b[0-9a-fA-F]{40,}\b""") to REDACTED,
         Regex("""[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}""") to "[email]",
         Regex("""(?:file:)?(?:/Users|/home|/root|/private/var/folders|/var/folders|/storage/emulated)/[^\s"':;,)\]}]*""") to "[path]",
@@ -47,6 +45,5 @@ object DefaultRedaction : RedactionPolicy {
         return if (clean.length <= MAX_LENGTH) clean else clean.take(MAX_LENGTH) + "…"
     }
 
-    /** Pattern removal without the length limit, for whole documents. */
     fun scrub(text: String): String = PATTERNS.fold(text) { current, (pattern, replacement) -> pattern.replace(current, replacement) }
 }

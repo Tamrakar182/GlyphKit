@@ -75,7 +75,6 @@ import kotlinx.serialization.Serializable
 data class Pairing(val desktopName: String, val secret: String, val network: NetworkRoute? = null)
 
 interface PairingStore {
-    /** Made up once per installation; not the phone's serial number. */
     val deviceId: String
     var pairing: Pairing?
 }
@@ -83,15 +82,12 @@ interface PairingStore {
 sealed interface ConnectionState {
     data object NotPaired : ConnectionState
     data class Connecting(val lastError: ErrorCode? = null) : ConnectionState
-    /** [path] is null through the cable. */
     data class Connected(val desktopName: String, val path: NetworkPath? = null) : ConnectionState
 }
 
-/** The desktop's library as the phone last saw it. */
 @Serializable
 data class PhoneLibrary(val items: List<LibraryItem> = emptyList(), val rules: List<Rule> = emptyList())
 
-/** What the phone does with the desktop: connect, prove who it is, play what is asked, and report back. */
 class PhoneClient(
     private val observability: LocalObservability,
     private val engine: GlyphEngine,
@@ -107,13 +103,11 @@ class PhoneClient(
         engine { config { pingInterval(10, TimeUnit.SECONDS); retryOnConnectionFailure(false) } }
         install(WebSockets)
     }
-    /** For the computer's networks. A ping may wake a sleeping phone, so there are fewer. */
     private val networkHttp = HttpClient(OkHttp) {
         engine {
             config {
                 val trust = OnlyThisComputer { store.pairing?.network?.fingerprint }
                 sslSocketFactory(SSLContext.getInstance("TLS").apply { init(null, arrayOf(trust), null) }.socketFactory, trust)
-                // The certificate itself is known, so the name it was reached by proves nothing more.
                 hostnameVerifier { _, _ -> true }
                 proxy(Proxy.NO_PROXY)
                 connectTimeout(3, TimeUnit.SECONDS); pingInterval(30, TimeUnit.SECONDS); retryOnConnectionFailure(false)
@@ -121,7 +115,6 @@ class PhoneClient(
         }
         install(WebSockets)
     }
-    /** Where the computer last answered, to be tried first. */
     @Volatile private var lastHost: String? = null
     private val _state = MutableStateFlow(if (store.pairing == null) ConnectionState.NotPaired else ConnectionState.Connecting())
     val state: StateFlow<ConnectionState> = _state.asStateFlow()
@@ -132,7 +125,6 @@ class PhoneClient(
     private val wake = Channel<Unit>(Channel.CONFLATED)
     private var job: Job? = null
 
-    /** Stays connected, and reconnects by itself, until [stop]. */
     @Synchronized
     fun start() {
         if (job?.isActive == true) { wake.trySend(Unit); return }
@@ -157,7 +149,6 @@ class PhoneClient(
         if (store.pairing != null) _state.value = ConnectionState.Connecting()
     }
 
-    /** Uses the code `glyphkit pair` shows. Returns the problem, or null when paired. */
     suspend fun pair(code: String): ErrorCode? {
         stop()
         val error = connect(code, attempt = 1, pairOnly = true).error
@@ -173,13 +164,11 @@ class PhoneClient(
         start()
     }
 
-    /** Asks the desktop to change the library. Returns the problem, or null once it is done. */
     suspend fun act(action: LibraryAction): ErrorCode? = (link ?: return ErrorCode.TRANSPORT_LOST).request(Message.Act(action))
 
     private val questions = ConcurrentHashMap<String, Question>()
     private class Question { val text = StringBuilder(); val answer = CompletableDeferred<String>() }
 
-    /** The computer's view of things. Every answer is null while it isn't connected. */
     val insights: InsightSource = object : InsightSource {
         override suspend fun dashboard(range: TimeRange) = ask { Message.GetInsight(it, dashboard = range) }?.let { GlyphJson.decodeFromString<Dashboard>(it) }
         override suspend fun page(query: InspectorQuery) = ask { Message.GetInsight(it, page = query) }?.let { GlyphJson.decodeFromString<InspectorPage>(it) }
@@ -198,7 +187,6 @@ class PhoneClient(
         }
     }
 
-    /** How to reach the computer without a cable, once it has said so. */
     val network: NetworkRoute? get() = store.pairing?.network
 
     val traffic: List<LinkRecord> get() = link?.recent().orEmpty()
@@ -209,7 +197,6 @@ class PhoneClient(
 
     private class Way(val http: HttpClient, val url: String, val host: NetworkHost?)
 
-    /** The cable first, because without one it fails at once. Pairing needs it. */
     private fun ways(code: String?): List<Way> {
         val route = if (code == null) network else null
         val hosts = route?.hosts.orEmpty().sortedBy { it.host != lastHost }
@@ -217,7 +204,6 @@ class PhoneClient(
     }
 
     private suspend fun connect(code: String?, attempt: Int, pairOnly: Boolean = false): Result {
-        // A phone in a drawer would otherwise fill the history with failed attempts.
         val report = attempt == 1 || attempt % 20 == 0
         if (report) observability.analytics.track(EventType.CONNECTION_STARTED, properties = mapOf("attempt" to attempt))
         var connected = false
@@ -248,7 +234,6 @@ class PhoneClient(
                 code
             }
             if (connected) { error = problem; break }
-            // An answer says more than no answer.
             if (error == null || error == ErrorCode.DAEMON_UNREACHABLE) error = problem
         }
         if (connected && !pairOnly) observability.analytics.track(EventType.CONNECTION_LOST, errorCode = error)
@@ -264,20 +249,17 @@ class PhoneClient(
     private suspend fun DefaultClientWebSocketSession.greet(code: String?, sealed: (Seal) -> Unit): ErrorCode? {
         val challenge = next() as? Message.Challenge ?: return ErrorCode.PROTOCOL_VERSION_MISMATCH
         val known = store.pairing
-        // Never without: someone in between could have taken the offer out.
         if (code == null && !challenge.seals) return ErrorCode.PROTOCOL_VERSION_MISMATCH
         val nonce = Ids.secret()
         val proof = if (code == null && known != null) Proof.of(known.secret, Proof.Side.PHONE, Seal.wish(challenge.nonce)) else null
         val exchange = if (code == null) null else PairingExchange()
         val meeting = exchange?.let { PairingExchange.Meeting(store.deviceId, challenge.nonce, nonce, challenge.pairingKey ?: return ErrorCode.PROTOCOL_VERSION_MISMATCH, it.key) }
-        // Takes a moment by design, which the screen shouldn't notice.
         val codeProof = meeting?.let { withContext(Dispatchers.Default) { PairingExchange.CodeProof(PairingCodes.clean(code!!), it) } }
         val hello = Message.Hello(store.deviceId, model, engine.device.id, appVersion, nonce, proof, pairingKey = exchange?.key, pairingProof = codeProof?.of(Proof.Side.PHONE), sealed = code == null)
         send(Frame.Text(Wire.encode(Envelope(body = hello))))
         return when (val answer = next()) {
             is Message.Refused -> answer.errorCode
             is Message.Welcome -> {
-                // Checked before the keys are used: anyone can offer a key, only the computer knows the code.
                 if (codeProof != null && !codeProof.matches(Proof.Side.DESKTOP, answer.pairingProof)) return ErrorCode.TRANSPORT_AUTH_FAILED
                 val secret = if (exchange != null) exchange.secret(challenge.pairingKey!!, meeting!!) else known?.secret
                 if (secret == null || !Proof.matches(secret, Proof.Side.DESKTOP, nonce, answer.proof)) return ErrorCode.TRANSPORT_AUTH_FAILED
@@ -296,7 +278,6 @@ class PhoneClient(
         }
     }
 
-    /** Until the connection ends. Returns the problem when a message wasn't the computer's. */
     private suspend fun DefaultClientWebSocketSession.serve(seal: Seal): ErrorCode? = coroutineScope {
         val link = Link(observability, this, { text -> seal.send(text) { outgoing.send(Frame.Binary(true, it)) } }) { act(it) }
         this@PhoneClient.link = link
@@ -325,7 +306,6 @@ class PhoneClient(
                 val span = observability.tracer.start("Message received", trace, mapOf("messageType" to "Play"))
                 val answer = engine.submit(body.request.copy(trace = span.context))
                 span.end()
-                // Being held back, by quiet hours say, is a valid outcome and travels as a report.
                 return answer.errorCode
             }
             is Message.Finish -> engine.finish(body.key)
@@ -342,7 +322,6 @@ class PhoneClient(
         return null
     }
 
-    /** Sends what the phone recorded, in batches, so the desktop holds complete traces. */
     private suspend fun sendTelemetry(link: Link) {
         val spans = Channel<SpanRecord>(500, BufferOverflow.DROP_OLDEST)
         val events = Channel<AnalyticsEvent>(500, BufferOverflow.DROP_OLDEST)
@@ -373,7 +352,6 @@ class PhoneClient(
     private fun <T> Channel<T>.take(limit: Int): List<T> = buildList { while (size < limit) add(tryReceive().getOrNull() ?: break) }
 }
 
-/** Accepts the certificate whose fingerprint came through the cable, and no other. */
 private class OnlyThisComputer(private val fingerprint: () -> String?) : X509TrustManager {
     override fun checkServerTrusted(chain: Array<X509Certificate>, authType: String) {
         val given = MessageDigest.getInstance("SHA-256").digest(chain.first().encoded).joinToString("") { "%02x".format(it) }

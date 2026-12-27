@@ -16,10 +16,6 @@ import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
 import kotlinx.serialization.json.putJsonObject
 
-/**
- * An optional remote destination, such as Sentry, Crashlytics or an OpenTelemetry collector.
- * Implementations only receive records that are already redacted and that the user agreed to send.
- */
 interface RemoteExporter {
     val name: String
     fun crash(report: CrashReport) = Unit
@@ -27,7 +23,6 @@ interface RemoteExporter {
     fun event(event: AnalyticsEvent) = Unit
 }
 
-/** Lets nothing through without the matching consent. No exporter is installed by default. */
 class ConsentGate(private val consents: () -> Set<ConsentCategory>) {
     private var exporters: List<RemoteExporter> = emptyList()
     private val writer by lazy { BackgroundWriter("glyphkit-remote", capacity = 512) }
@@ -48,7 +43,6 @@ class ConsentGate(private val consents: () -> Set<ConsentCategory>) {
     }
 }
 
-/** Sends spans to any OpenTelemetry collector as OTLP/HTTP JSON, for example `http://localhost:4318`. */
 class OtlpTraceExporter(endpoint: String) : RemoteExporter {
     override val name = "OpenTelemetry"
     private val url = URI(endpoint.trimEnd('/') + "/v1/traces").toURL()

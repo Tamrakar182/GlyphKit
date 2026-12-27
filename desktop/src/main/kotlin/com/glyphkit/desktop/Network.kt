@@ -31,10 +31,6 @@ import java.security.MessageDigest
 import java.util.concurrent.TimeUnit
 import javax.security.auth.x500.X500Principal
 
-/**
- * The phone's way in without a cable. It is off until the person turns it on, always encrypted,
- * and knows only `/device`: the commands and tools stay on this computer.
- */
 class NetworkListener(
     private val home: Home,
     private val observability: LocalObservability,
@@ -49,10 +45,8 @@ class NetworkListener(
 
     val hosts: List<NetworkHost> get() = addresses().filter { it.path in home.network }
 
-    /** What a phone needs to come back without the cable. */
     fun route(): NetworkRoute? = if (server == null) null else NetworkRoute(port, identity.fingerprint, hosts)
 
-    /** Starts or stops listening to match the settings. The desktop agent works without it, so a failure is only reported. */
     @Synchronized
     fun apply() {
         problem = null
@@ -72,7 +66,6 @@ class NetworkListener(
             sslConnector(identity.keys, Identity.ALIAS, { password }, { password }) { host = "0.0.0.0"; port = this@NetworkListener.port }
         }) {
             install(WebSockets) { maxFrameSize = Wire.MAX_BYTES.toLong() + Seal.EXTRA_BYTES }
-            // Addresses come and go, so it listens on all of them and answers only on the chosen ones.
             intercept(ApplicationCallPipeline.Plugins) {
                 if (path(call.request.local.localAddress) == null) { call.respond(HttpStatusCode.Forbidden); finish() }
             }
@@ -89,19 +82,16 @@ class NetworkListener(
     }
 
     companion object {
-        /** Null for addresses the internet can reach: those are never answered. */
         fun pathOf(address: InetAddress): NetworkPath? {
             if (address !is Inet4Address) return null
             val (first, second) = address.address.map { it.toInt() and 0xff }
             return when {
-                // Tailscale hands out 100.64.0.0/10.
                 first == 100 && second in 64..127 -> NetworkPath.TAILSCALE
                 address.isSiteLocalAddress -> NetworkPath.WIFI
                 else -> null
             }
         }
 
-        /** Likeliest first. The name outlives a change of address, but looking it up can be slow. */
         fun ownAddresses(): List<NetworkHost> {
             val found = NetworkInterface.getNetworkInterfaces().asSequence()
                 .filter { runCatching { it.isUp && !it.isLoopback }.getOrDefault(false) && !VIRTUAL.containsMatchIn(it.name) }
@@ -111,10 +101,8 @@ class NetworkListener(
             return found + listOfNotNull(name)
         }
 
-        /** Virtual machines and containers. No phone is on those. */
         private val VIRTUAL = Regex("^(bridge|docker|br-|veth|vmnet|vboxnet|virbr)")
 
-        /** The name a Mac answers to on its own network. */
         private val localName: String? by lazy {
             if (!System.getProperty("os.name").startsWith("Mac")) return@lazy null
             runCatching {
@@ -125,7 +113,6 @@ class NetworkListener(
     }
 }
 
-/** This computer's certificate. No authority signs it: phones learn its fingerprint over the cable and accept nothing else. */
 private class Identity(val keys: KeyStore, val fingerprint: String) {
     companion object {
         const val ALIAS = "glyphkit"

@@ -14,15 +14,12 @@ import kotlinx.serialization.json.decodeFromJsonElement
 @Serializable
 data class Problem(val level: ProblemLevel, val path: String, val message: String)
 
-/** The outcome of checking a script. [pattern] is only there when it is safe to play. */
 class Compilation(val script: GlyphScript?, val problems: List<Problem>, val pattern: CompiledPattern?, val analysis: PatternAnalysis?) {
     val ok: Boolean get() = pattern != null
     val errors: List<Problem> get() = problems.filter { it.level == ProblemLevel.ERROR }
 }
 
-/** Reads, checks and compiles GlyphScript. This is the only way to get a [CompiledPattern]. */
 object GlyphScripts {
-    // Unknown fields are errors here: a mistyped name must not be silently ignored.
     private val strict = Json { ignoreUnknownKeys = false }
 
     @OptIn(ExperimentalSerializationApi::class)
@@ -33,7 +30,6 @@ object GlyphScripts {
         return pretty.encodeToString(JsonObject.serializer(), JsonObject(mapOf("schemaVersion" to JsonPrimitive(script.schemaVersion)) + body))
     }
 
-    /** [parents] finds the pattern named in `extends`. */
     fun compile(
         text: String,
         device: DeviceProfile = DeviceProfile.PHONE_2A,

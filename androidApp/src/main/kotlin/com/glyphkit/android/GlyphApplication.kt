@@ -49,7 +49,6 @@ class GlyphApplication : Application() {
     lateinit var client: PhoneClient; private set
     lateinit var hardwareTest: HardwareTest; private set
 
-    /** Null on phones whose lights GlyphKit doesn't know. Those get the simulator. */
     val profile: DeviceProfile? = DeviceProfile.byModel(Build.MODEL)
     val reports = MutableSharedFlow<PlaybackReport>(extraBufferCapacity = 64)
 
@@ -73,16 +72,13 @@ class GlyphApplication : Application() {
         scope.launch { while (true) { observability.performance.sampleMemory(); delay(60_000) } }
     }
 
-    /** A new network may lead to the computer, so there is no point in waiting for the next attempt. */
     private fun reconnectOnNetworkChange() = getSystemService(ConnectivityManager::class.java).registerDefaultNetworkCallback(object : ConnectivityManager.NetworkCallback() {
         override fun onAvailable(network: Network) = client.start()
     })
 
-    /** Whether Android keeps the app from reaching the computer over Wi-Fi until the person agrees. */
     val needsLocalNetwork: Boolean get() = Build.VERSION.SDK_INT >= 37 && client.network?.hosts.orEmpty().any { it.path == NetworkPath.WIFI } &&
         checkSelfPermission(Manifest.permission.ACCESS_LOCAL_NETWORK) != PackageManager.PERMISSION_GRANTED
 
-    /** What this phone knows by itself, for when the computer isn't connected. */
     val ownInsights: InsightSource by lazy {
         LocalInsights(DashboardBuilder(observability), Inspector(observability, InspectorSources({ engine.state() to engine.hardware.value }, { client.traffic }, rules = { client.library.value.rules })))
     }
@@ -95,13 +91,11 @@ class GlyphApplication : Application() {
         )).files
     }
 
-    /** Android remembers why the app ended, also when it couldn't write that down itself. */
     private fun recordExits() {
         val preferences = getSharedPreferences("exits", MODE_PRIVATE)
         val seen = preferences.getLong("seen", 0)
         val exits = getSystemService(ActivityManager::class.java).getHistoricalProcessExitReasons(null, 0, 10).filter { it.timestamp > seen }
         for (exit in exits) {
-            // Uncaught exceptions are already reported, with their stack.
             val name = when (exit.reason) {
                 ApplicationExitInfo.REASON_ANR -> "NotResponding"
                 ApplicationExitInfo.REASON_CRASH_NATIVE -> "NativeCrash"
@@ -109,7 +103,6 @@ class GlyphApplication : Application() {
                 ApplicationExitInfo.REASON_EXCESSIVE_RESOURCE_USAGE -> "ExcessiveResourceUsage"
                 else -> continue
             }
-            // An ANR comes with the state of every thread. The main one says where it hung.
             val main = if (exit.reason != ApplicationExitInfo.REASON_ANR) emptyList() else runCatching {
                 exit.traceInputStream?.bufferedReader()?.useLines { lines -> lines.dropWhile { !it.startsWith("\"main\"") }.drop(1).takeWhile { it.isNotBlank() }.filter { it.trim().startsWith("at ") }.take(30).map { it.trim() }.toList() }
             }.getOrNull().orEmpty()
@@ -118,10 +111,8 @@ class GlyphApplication : Application() {
         exits.maxOfOrNull { it.timestamp }?.let { preferences.edit().putLong("seen", it).apply() }
     }
 
-    /** Whether the app has a reason to keep running when it isn't on screen. */
     val paired: Boolean get() = store.pairing != null
 
-    /** Plays on this phone's lights because the person asked, so quiet hours don't apply. The limits do. */
     fun tryOut(script: GlyphScript) = engine.submit(
         PlayRequest(script = if (script.repeatCount == 0) script.copy(repeatCount = maxOf(1, 8_000 / script.durationMs)) else script, origin = Origin.USER, priority = Priority.URGENT, key = "try-out"),
     )

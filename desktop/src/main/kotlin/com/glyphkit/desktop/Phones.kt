@@ -51,9 +51,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 
-/** The phones that may connect, and the one that is connected. The newest connection gets the messages. */
 class Phones(private val home: Home, private val library: Library, private val observability: LocalObservability, private val nanos: () -> Long = System::nanoTime) : Dispatcher {
-    /** [path] is null through the cable. */
     class Connection(val hello: Message.Hello, val link: Link, val since: Instant, val path: NetworkPath?, val close: suspend () -> Unit)
 
     private class PairingWindow(val code: String, val endsAt: Long) { var attemptsLeft = 5 }
@@ -67,7 +65,6 @@ class Phones(private val home: Home, private val library: Library, private val o
 
     val traffic: List<LinkRecord> get() = connection?.link?.recent().orEmpty()
 
-    /** Opens a two-minute window for one phone. */
     @Synchronized
     fun openPairing(): String {
         val code = PairingCodes.create()
@@ -82,12 +79,10 @@ class Phones(private val home: Home, private val library: Library, private val o
         val window = pairing?.takeIf { nanos() < it.endsAt } ?: return null
         val expected = PairingExchange.CodeProof(window.code, meeting)
         if (expected.matches(Proof.Side.PHONE, proof)) { pairing = null; return expected }
-        // A short code is only safe with few guesses.
         if (--window.attemptsLeft == 0) pairing = null
         return null
     }
 
-    /** Set by the daemon: how phones can come back without the cable. */
     var route: () -> NetworkRoute? = { null }
 
     suspend fun accept(socket: DefaultWebSocketServerSession, path: NetworkPath? = null) = with(socket) {
@@ -100,14 +95,12 @@ class Phones(private val home: Home, private val library: Library, private val o
         if (hello.pairingCode != null) return@with refuse(ErrorCode.PROTOCOL_VERSION_MISMATCH)
         val theirKey = hello.pairingKey
         if (theirKey != null) {
-            // A new phone can't check who answers yet, so the first meeting is through the cable.
             if (path != null) return@with refuse(ErrorCode.TRANSPORT_AUTH_FAILED)
             val meeting = PairingExchange.Meeting(hello.deviceId, nonce, hello.nonce, exchange.key, theirKey)
             val proof = withContext(Dispatchers.Default) { redeem(meeting, hello.pairingProof) } ?: return@with refuse(ErrorCode.TRANSPORT_AUTH_FAILED)
             val secret = exchange.secret(theirKey, meeting)
             home.saveDevice(PairedDevice(hello.deviceId, hello.model, secret, Instant.now()))
             observability.analytics.track(EventType.DEVICE_PAIRED, properties = mapOf("model" to hello.model))
-            // The phone connects again with the new secret, which both sides worked out and neither sent.
             send(Frame.Text(Wire.encode(Envelope(body = Message.Welcome(computerName, Proof.of(secret, Proof.Side.DESKTOP, hello.nonce), pairingProof = proof.of(Proof.Side.DESKTOP))))))
             close()
             return@with
@@ -117,7 +110,6 @@ class Phones(private val home: Home, private val library: Library, private val o
         val network = route()
         val networkProof = network?.let { Proof.of(secret, Proof.Side.NETWORK, it.sealed(hello.nonce)) }
         send(Frame.Text(Wire.encode(Envelope(body = Message.Welcome(computerName, Proof.of(secret, Proof.Side.DESKTOP, hello.nonce), network = network, networkProof = networkProof)))))
-        // Apps from before sealing still get in. A newer one's proof fails if the wish was taken out on the way.
         serve(hello, path, if (hello.sealed) Seal(secret, Proof.Side.DESKTOP, nonce, hello.nonce) else null)
     }
 
@@ -137,7 +129,6 @@ class Phones(private val home: Home, private val library: Library, private val o
         val heartbeat = launch {
             var missed = 0
             while (true) {
-                // Without a cable every message may wake a sleeping phone.
                 delay(if (path == null) HEARTBEAT_MS else NETWORK_HEARTBEAT_MS)
                 observability.metrics.gauge(Metric.TRANSPORT_UPTIME, (Instant.now().epochSecond - mine.since.epochSecond).toDouble())
                 if (link.request(Message.Ping) == null) { missed = 0; continue }
@@ -152,7 +143,6 @@ class Phones(private val home: Home, private val library: Library, private val o
                 val text = if (seal == null) (frame as? Frame.Text)?.readText() ?: continue else (frame as? Frame.Binary)?.let { seal.open(it.readBytes()) }
                 if (text == null) { close(CloseReason(CloseReason.Codes.VIOLATED_POLICY, link.unsealed().name)); break }
                 val body = (link.receive(text) as? Decoded.Ok)?.envelope?.body
-                // Beside the loop, because building an answer may itself ask the phone something.
                 if (body is Message.GetInsight) launch { answer(link, body) }
             }
         } finally {
@@ -164,7 +154,6 @@ class Phones(private val home: Home, private val library: Library, private val o
         }
     }
 
-    /** Set by the daemon, which knows everything the answers need. */
     var insights: InsightSource? = null
 
     private suspend fun answer(link: Link, question: Message.GetInsight) {
@@ -173,12 +162,10 @@ class Phones(private val home: Home, private val library: Library, private val o
             ?: question.page?.let { source.page(it) }?.let { GlyphJson.encodeToString(it) }
             ?: question.traceId?.let { source.trace(it) }?.let { GlyphJson.encodeToString(it) }
             ?: return
-        // Quoting makes the text longer, so parts are kept well below the limit.
         val parts = text.chunked(PART_CHARS / 2)
         parts.forEachIndexed { i, part -> link.send(Message.Insight(question.id, part, i == parts.lastIndex)) }
     }
 
-    /** In parts, because a message has a size limit. Old versions are left out of an item too large to send. */
     private suspend fun sendLibrary(link: Link) {
         val items = library.all().map { item ->
             generateSequence(item) { it.copy(revisions = it.revisions.drop(1)) }.first { it.revisions.size == 1 || GlyphJson.encodeToString(it).length < PART_CHARS }
@@ -228,7 +215,6 @@ class Phones(private val home: Home, private val library: Library, private val o
         return target.link.request(message(trace ?: span.context), trace ?: span.context)
     }
 
-    /** Waits for the phone to say how [requestId] went: first light handed over, held back, or failed. */
     suspend fun outcome(requestId: String, timeoutMs: Long = 5_000): PlaybackReport? {
         var latest: PlaybackReport? = null
         withTimeoutOrNull(timeoutMs) {

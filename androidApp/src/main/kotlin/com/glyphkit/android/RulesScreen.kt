@@ -34,7 +34,6 @@ import com.glyphkit.ui.Group
 import com.glyphkit.ui.Heading
 import kotlinx.coroutines.launch
 
-/** Events in a person's words. The registry's name does for the rest. */
 fun eventLabel(type: EventType): String = when (type) {
     EventType.AGENT_INPUT_REQUIRED -> "An agent asks something"
     EventType.AGENT_TURN_FAILED -> "An agent stops with an error"
@@ -45,7 +44,6 @@ fun eventLabel(type: EventType): String = when (type) {
 private fun sourceName(source: String?) = when (source) { null -> "Any tool"; "gradle" -> "Gradle"; else -> authorName(source) }
 private fun span(ms: Long?) = when { ms == null || ms == 0L -> "None"; ms % 60_000 == 0L -> "${ms / 60_000} min"; else -> "${ms / 1000} s" }
 
-/** What plays when. The rules live on the computer, so changing them needs the connection. */
 @Composable
 fun RulesScreen(app: GlyphApplication, insets: PaddingValues, back: () -> Unit) {
     val library by app.client.library.collectAsState()
