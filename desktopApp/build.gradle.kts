@@ -38,6 +38,7 @@ dependencies {
 
 compose.desktop.application {
     mainClass = "np.com.manjultamrakar.glyphkit.window.MainKt"
+    System.getenv("JAVA_HOME")?.let { javaHome = it }
     jvmArgs("--enable-native-access=ALL-UNNAMED")
     if (System.getProperty("os.name").startsWith("Mac")) jvmArgs("-Xdock:name=GlyphKit", "-Dapple.awt.application.name=GlyphKit")
     nativeDistributions {
