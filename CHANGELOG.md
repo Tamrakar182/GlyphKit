@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.2.1
 
 - Double-clicking the title bar of the Mac window restores its size too, not only expands it.
 

@@ -43,10 +43,10 @@ you do.
 ## Releasing
 
 1. Set `versionName` in `gradle.properties`, and describe the version in `CHANGELOG.md`.
-2. Run the tests on a Mac as well, which CI only does when asked: `gh workflow run ci.yml`.
+2. Run the tests on your own Mac as well, because CI only runs them on Linux: `./gradlew test`.
 3. If the formula, `scripts/release.sh` or the start scripts changed, try the installation on a Mac
    runner: `gh workflow run homebrew.yml`.
-4. Once that is on `main` and CI is green: `git tag v0.2.0 && git push origin v0.2.0`.
+4. Once that is on `main` and CI is green: `git tag v0.2.1 && git push origin v0.2.1`.
 
 The release workflow tests, builds, signs the phone app, makes the GitHub release with the
 changelog's section as its notes, and updates the formula in the Homebrew tap. The Mac window is
@@ -54,14 +54,14 @@ separate. When the release is there, add its DMG and update the cask from your o
 minutes:
 
 ```
-git switch --detach v0.2.0 && scripts/publish-mac.sh
+git switch --detach v0.2.1 && scripts/publish-mac.sh
 ```
 
 Or on GitHub, which can keep you waiting for a Mac:
 
 ```
 gh workflow run mac-app.yml                 # a DMG of main, to download from the run
-gh workflow run mac-app.yml --ref v0.2.0    # also adds it to that release and updates Homebrew
+gh workflow run mac-app.yml --ref v0.2.1    # also adds it to that release and updates Homebrew
 ```
 
 The DMG isn't signed by Apple, which needs a paid developer account. It is for Apple silicon. The
