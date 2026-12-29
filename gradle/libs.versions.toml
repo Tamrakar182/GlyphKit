@@ -16,6 +16,7 @@ serialization = "1.13.0"
 ktor = "3.6.3"
 mcp = "0.17.0"
 slf4j = "2.0.20"
+jna = "5.19.1"
 junit = "6.1.3"
 
 [libraries]
@@ -44,6 +45,7 @@ mcp-client = { module = "io.modelcontextprotocol:kotlin-sdk-client", version.ref
 junit-bom = { module = "org.junit:junit-bom", version.ref = "junit" }
 junit = { module = "org.junit.jupiter:junit-jupiter", version.ref = "junit" }
 junit-launcher = { module = "org.junit.platform:junit-platform-launcher" }
+jna = { module = "net.java.dev.jna:jna", version.ref = "jna" }
 slf4j-nop = { module = "org.slf4j:slf4j-nop", version.ref = "slf4j" }
 
 [plugins]

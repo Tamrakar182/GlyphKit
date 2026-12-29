@@ -155,6 +155,7 @@ fun main() {
                 if (mac) {
                     for (name in listOf("fullWindowContent", "transparentTitleBar")) window.rootPane.putClientProperty("apple.awt.$name", true)
                     window.rootPane.putClientProperty("apple.awt.windowTitleVisible", false)
+                    MacTitleBar.handleDoubleClicks(window)
                 }
             }
             LaunchedEffect(opened) { if (opened > 0) window.toFront() }

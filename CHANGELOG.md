@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Double-clicking the title bar of the Mac window restores its size too, not only expands it.
+
 ## 0.2.0
 
 - The Mac window has GlyphKit's own icon, and a dark title bar.
