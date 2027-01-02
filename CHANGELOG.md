@@ -1,12 +1,9 @@
 # Changelog
 
-## Unreleased
-
-- GlyphKit for Windows: the desktop agent, the `glyphkit` command and the window in one installer, also as a portable `.zip` and for Scoop.
-
 ## 0.2.1
 
 - Double-clicking the title bar of the Mac window restores its size too, not only expands it.
+- GlyphKit for Windows: the desktop agent, the `glyphkit` command and the window in one installer, also as a portable `.zip` and for Scoop.
 
 ## 0.2.0
 
