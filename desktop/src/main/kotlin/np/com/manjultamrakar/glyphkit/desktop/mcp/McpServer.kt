@@ -44,9 +44,10 @@ class McpServer(private val tools: List<ToolInfo>, private val call: (ToolCall) 
                 result(withContext(Dispatchers.IO) { met(sender?.contentOrNull); call(ToolCall(client ?: "unnamed", tool.name, request.params.arguments ?: JsonObject(emptyMap()))) })
             }
         }
-        val session = server.createSession(StdioServerTransport(input.asSource().buffered(), output.asSink().buffered()))
+        val transport = StdioServerTransport(input.asSource().buffered(), output.asSink().buffered())
+        transport.onClose { closed.complete(Unit) }
+        val session = server.createSession(transport)
         session.onInitialized { met(session.clientVersion?.name) }
-        session.onClose { closed.complete(Unit) }
         closed.await()
         client?.let { changed(ClientChange(it, false)) }
     }

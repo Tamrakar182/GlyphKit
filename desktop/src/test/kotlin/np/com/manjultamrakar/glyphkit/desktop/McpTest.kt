@@ -112,6 +112,15 @@ class McpTest {
         assertEquals(ErrorCode.RULE_INVALID, endless.errorCode)
     }
 
+    @Test fun `the server answers and ends when its input has already ended`() = runBlocking<Unit> {
+        val initialize = """{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"test","version":"1"}}}"""
+        repeat(300) { round ->
+            val output = java.io.ByteArrayOutputStream()
+            withTimeoutOrNull(5_000) { McpServer(emptyList(), { null }, {}).run((initialize + "\n").byteInputStream(), output) } ?: fail("It never ended in round $round")
+            assertTrue("serverInfo" in output.toString(), "no answer in round $round")
+        }
+    }
+
     @Test fun `an agent is known by name in the old and the new protocol`() = runBlocking<Unit> {
         val info = """{"name":"claude-code","version":"1"}"""
         val old = listOf("""{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":$info}}""", """{"jsonrpc":"2.0","method":"notifications/initialized"}""", """{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"glyph_get_health","arguments":{}}}""")
