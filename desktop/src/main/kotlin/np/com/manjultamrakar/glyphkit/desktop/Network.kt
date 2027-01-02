@@ -104,7 +104,7 @@ class NetworkListener(
         }
 
         private val VIRTUAL = Regex("^(bridge|docker|br-|veth|vmnet|vboxnet|virbr)")
-        private val VIRTUAL_ADAPTER = Regex("Hyper-V|VirtualBox|VMware|vEthernet")
+        private val VIRTUAL_ADAPTER = Regex("Hyper-V Virtual|VirtualBox|VMware Virtual|vEthernet")
 
         private val localName: String? by lazy {
             if (!System.getProperty("os.name").startsWith("Mac")) return@lazy null

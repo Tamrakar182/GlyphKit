@@ -38,7 +38,7 @@ check() {
 }
 
 portable=$(mktemp -d)
-unzip -q build/windows/*.zip -d "$portable"
+"$(cygpath -u "$SYSTEMROOT")/System32/tar.exe" -xf build/windows/*.zip -C "$(cygpath -w "$portable")"
 check "$portable/GlyphKit"
 
 msi=$(cygpath -w build/windows/*.msi)
