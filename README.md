@@ -17,7 +17,7 @@ when it needs you, and whether your build passed.
 
 </div>
 
-**Get it for:** [Nothing Phone](#install-the-phone-app) · [macOS](#macos) · [Linux](#linux) · [Mac window](#3-the-mac-window-optional)
+**Get it for:** [Nothing Phone](#install-the-phone-app) · [macOS](#macos) · [Windows](#windows) · [Linux](#linux) · [Mac window](#3-the-mac-window-optional)
 
 Works with **Claude Code**, **Codex**, **OpenCode**, **Antigravity**, **Gradle** and **Android Studio**, and with anything that can run a command.
 
@@ -72,6 +72,29 @@ glyphkit setup
 ```
 
 `glyphkit setup` starts the desktop agent, pairs the phone, connects the tools it finds and plays a first pattern. It shows every change to a tool's settings, asks first and keeps a copy. Run it again at any time: it only asks about what is left.
+
+#### Windows
+
+[![Download the .msi](https://img.shields.io/badge/Download-.msi-0078D4?style=for-the-badge)](https://github.com/Tamrakar182/GlyphKit/releases/latest)
+[![Download the portable .zip](https://img.shields.io/badge/Download-Portable%20.zip-555555?style=for-the-badge)](https://github.com/Tamrakar182/GlyphKit/releases/latest)
+
+For 64-bit Windows 10 and 11. The desktop agent, the `glyphkit` command and a window with analytics and the inspector come together, and you don't need Java. Choose one:
+
+- **Installer:** download `glyphkit-<version>-windows-x64.msi` from the [latest release](https://github.com/Tamrakar182/GlyphKit/releases/latest) and open it. It doesn't need administrator rights.
+- **Portable:** download `glyphkit-<version>-windows-x64.zip`, unpack it where it can stay, and open `GlyphKit.exe`.
+- **[Scoop](https://scoop.sh):** this also puts `glyphkit` on your `PATH`, and `scoop update glyphkit` updates it.
+
+  ```powershell
+  scoop install https://github.com/Tamrakar182/GlyphKit/releases/latest/download/glyphkit.json
+  ```
+
+The first time you open GlyphKit, it starts the desktop agent and opens `glyphkit setup` in a terminal. To run it again, choose **Set up in a terminal** from the GlyphKit icon in the taskbar's notification area. Closing the window leaves GlyphKit there, and the desktop agent starts when you log in.
+
+USB needs `adb`. If you don't have Android Studio, run `winget install Google.PlatformTools`.
+
+The app isn't signed, so Windows may say it protected your PC: choose **More info > Run anyway**.
+
+With the installer or the portable version, `glyphkit` isn't on your `PATH`. The setup terminal has it, or add the folder `app\resources\agent\bin` inside GlyphKit's folder yourself. The installer's folder is `%LOCALAPPDATA%\GlyphKit`.
 
 #### Linux
 
@@ -154,7 +177,7 @@ Choose what plays when, set quiet hours and a brightness limit, browse 14 patter
 | `glyphkit rules`                 | What plays when. Change it in the app or with `glyphkit rule`          |
 | `glyphkit play midnight-comet`   | Plays a pattern. `glyphkit patterns` lists them, `glyphkit stop` ends it |
 | `glyphkit network wifi`          | Lets the phone connect without the cable, encrypted. Or `tailscale`    |
-| `glyphkit start`, `glyphkit quit` | Starts and stops the desktop agent. With Homebrew it starts at login   |
+| `glyphkit start`, `glyphkit quit` | Starts and stops the desktop agent. With Homebrew and on Windows it starts at login |
 
 `glyphkit help` lists the rest. If the app connects but the lights stay dark, open **Test the lights** in the app.
 

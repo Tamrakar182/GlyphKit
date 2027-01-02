@@ -6,6 +6,8 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.unit.Density
 import java.io.File
+import java.util.concurrent.ConcurrentLinkedQueue
+import kotlin.coroutines.CoroutineContext
 import kotlin.test.*
 import kotlinx.coroutines.*
 import np.com.manjultamrakar.glyphkit.engine.insights.*
@@ -14,6 +16,14 @@ import np.com.manjultamrakar.glyphkit.observability.api.*
 import org.jetbrains.skia.EncodedImageFormat
 import org.jetbrains.skia.Image
 
+private class DrawingThread : CoroutineDispatcher() {
+    private val waiting = ConcurrentLinkedQueue<Runnable>()
+
+    override fun dispatch(context: CoroutineContext, block: Runnable) { waiting.add(block) }
+
+    fun runWaiting() { while (true) (waiting.poll() ?: return).run() }
+}
+
 @OptIn(InternalComposeUiApi::class)
 class WindowTest {
     private val records = LocalObservability(ObservedApp("desktop", "test", "0", 1), null)
@@ -21,10 +31,11 @@ class WindowTest {
     private val source: InsightSource = if (shots != null) Agent() else LocalInsights(DashboardBuilder(records), Inspector(records, InspectorSources()))
 
     private fun draw(name: String, place: Place, clicks: List<Offset> = emptyList(), height: Int = 900): Image {
-        val scene = ImageComposeScene(1180, height, Density(1f), Dispatchers.Unconfined) { Window(source, { mapOf("manifest.json" to "{}") }, place) }
+        val thread = DrawingThread()
+        val scene = ImageComposeScene(1180, height, Density(1f), thread) { Window(source, { mapOf("manifest.json" to "{}") }, place) }
         try {
             var time = 0L
-            fun settle(frames: Int) = repeat(frames) { scene.render(time); time += 50_000_000; Thread.sleep(25) }
+            fun settle(frames: Int) = repeat(frames) { thread.runWaiting(); scene.render(time); time += 50_000_000; Thread.sleep(25) }
             settle(30)
             for (click in clicks) { scene.sendPointerEvent(PointerEventType.Move, click); scene.sendPointerEvent(PointerEventType.Press, click); scene.sendPointerEvent(PointerEventType.Release, click); settle(20) }
             return scene.render(time).also { image -> shots?.let { File(it, "$name.png").writeBytes(image.encodeToData(EncodedImageFormat.PNG)!!.bytes) } }
