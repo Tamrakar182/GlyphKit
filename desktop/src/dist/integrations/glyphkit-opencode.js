@@ -6,8 +6,8 @@ const IN_ORDER = new Set(["SessionStart", "Stop", "StopFailure", "Interrupt", "S
 function report(session_id, hook_event_name, cwd, more = {}) {
   try {
     const input = JSON.stringify({ session_id, hook_event_name, cwd, ...more })
-    if (IN_ORDER.has(hook_event_name)) return void spawnSync(HOOK, ["opencode"], { input, stdio: ["pipe", "ignore", "ignore"], timeout: 1000 })
-    const child = spawn(HOOK, ["opencode"], { stdio: ["pipe", "ignore", "ignore"], detached: true })
+    if (IN_ORDER.has(hook_event_name)) return void spawnSync(HOOK, ["opencode"], { input, stdio: ["pipe", "ignore", "ignore"], timeout: 1000, windowsHide: true })
+    const child = spawn(HOOK, ["opencode"], { stdio: ["pipe", "ignore", "ignore"], detached: true, windowsHide: true })
     child.on("error", () => {})
     child.stdin.on("error", () => {})
     child.stdin.end(input)

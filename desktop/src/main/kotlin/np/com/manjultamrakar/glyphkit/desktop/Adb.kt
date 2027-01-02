@@ -5,8 +5,8 @@ import java.util.concurrent.TimeUnit
 
 object Adb {
     private val program: String? by lazy {
-        val name = if (System.getProperty("os.name").startsWith("Windows")) "adb.exe" else "adb"
-        val sdks = listOfNotNull(System.getenv("ANDROID_HOME"), System.getenv("ANDROID_SDK_ROOT"), "${System.getProperty("user.home")}/Library/Android/sdk", "${System.getProperty("user.home")}/Android/Sdk")
+        val name = if (Windows.here) "adb.exe" else "adb"
+        val sdks = listOfNotNull(System.getenv("ANDROID_HOME"), System.getenv("ANDROID_SDK_ROOT"), "${System.getProperty("user.home")}/Library/Android/sdk", "${System.getProperty("user.home")}/Android/Sdk", System.getenv("LOCALAPPDATA")?.let { "$it/Android/Sdk" })
         (sdks.map { File(it, "platform-tools/$name") } + System.getenv("PATH").orEmpty().split(File.pathSeparator).map { File(it, name) })
             .firstOrNull { it.canExecute() }?.path
     }

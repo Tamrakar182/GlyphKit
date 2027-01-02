@@ -77,3 +77,46 @@ jobs:
           file="repos/$TAP/contents/Formula/glyphkit.rb"
           old=$(gh api "$file" --jq .sha 2>/dev/null) || old=
           gh api --method PUT "$file" --silent -f message="glyphkit ${GITHUB_REF_NAME#v}" -f content="$(base64 -w0 build/release/glyphkit.rb)" ${old:+-f sha="$old"}
+
+  windows:
+    needs: release
+    runs-on: windows-2025
+    timeout-minutes: 45
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+        with:
+          cache-disabled: true
+      - run: scripts/build-windows.sh
+        shell: bash
+      - run: scripts/test-windows.sh
+        shell: bash
+      - name: Add it to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "$GITHUB_REF_NAME" build/windows/* --repo "$GITHUB_REPOSITORY" --clobber
+        shell: bash
+
+  scoop:
+    needs: windows
+    runs-on: windows-2025
+    timeout-minutes: 15
+    steps:
+      - name: Install the release with Scoop
+        env:
+          MANIFEST: https://github.com/${{ github.repository }}/releases/download/${{ github.ref_name }}/glyphkit.json
+        run: |
+          Invoke-RestMethod https://get.scoop.sh -OutFile install.ps1
+          ./install.ps1 -RunAsAdmin
+          & "$HOME/scoop/shims/scoop.ps1" install $env:MANIFEST
+          $version = & "$HOME/scoop/apps/glyphkit/current/app/resources/agent/bin/glyphkit.exe" version
+          if ("v$($version -replace '^glyphkit ')" -ne $env:GITHUB_REF_NAME) { throw "Scoop didn't install it: $version" }
+        shell: pwsh

@@ -8,12 +8,15 @@ import kotlinx.serialization.json.*
 import np.com.manjultamrakar.glyphkit.desktop.integrations.Setup
 import np.com.manjultamrakar.glyphkit.desktop.integrations.Step
 import np.com.manjultamrakar.glyphkit.desktop.integrations.Tool
+import org.junit.jupiter.api.condition.DisabledOnOs
+import org.junit.jupiter.api.condition.OS
 
+@DisabledOnOs(OS.WINDOWS)
 class SetupTest {
     private val user = Files.createTempDirectory("glyphkit-setup").toFile()
     private val install = File(user, "opt glyphkit").apply { File(this, "integrations").mkdirs(); File("src/dist/integrations/glyphkit-opencode.js").copyTo(File(this, "integrations/glyphkit-opencode.js")) }
     private val ran = mutableListOf<List<String>>()
-    private fun setup(vararg environment: Pair<String, String>, home: File = install) = Setup(home, user, mapOf(*environment)) { ran += it; null }
+    private fun setup(vararg environment: Pair<String, String>, home: File = install) = Setup(home, user, mapOf(*environment), windows = false) { ran += it; null }
     private fun file(path: String, text: String? = null) = File(user, path).apply { parentFile.mkdirs(); text?.let(::writeText) }
     private fun json(path: String) = Json.parseToJsonElement(File(user, path).readText()).jsonObject
     private fun Setup.applyAll(steps: List<Step>) = steps.forEach { apply(it) }

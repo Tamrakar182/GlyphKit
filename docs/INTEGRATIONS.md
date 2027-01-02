@@ -19,6 +19,8 @@ glyphkit sessions
 echo '{"session_id":"demo","hook_event_name":"Stop","turn_id":"1"}' | bin/glyphkit-hook claude-code
 ```
 
+On Windows, `glyphkit-hook.exe` takes the place of the `glyphkit-hook` script. Claude Code starts it directly, without a shell.
+
 ## The same thing only once
 
 - A prompt, question or build that is reported twice, for example by hooks in your settings and in the project, counts once.

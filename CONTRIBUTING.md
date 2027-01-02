@@ -68,6 +68,10 @@ The DMG isn't signed by Apple, which needs a paid developer account. It is for A
 cask holds its checksum: if you ever replace the DMG by hand, run `scripts/update-tap.sh`
 afterwards.
 
+The Windows installer, the portable `.zip` and the Scoop manifest `glyphkit.json` are added by the
+release workflow. `scripts/build-windows.sh` makes them in Git Bash on Windows with JDK 21, and
+`scripts/test-windows.sh` installs and tries them. They aren't signed.
+
 Releasing needs three things once:
 
 - A public repository named `homebrew-tap` with at least one commit:

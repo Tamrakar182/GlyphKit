@@ -17,6 +17,8 @@ when it needs you, and whether your build passed.
 
 </div>
 
+**Get it for:** [Nothing Phone](#install-the-phone-app) · [macOS](#macos) · [Linux](#linux) · [Mac window](#3-the-mac-window-optional)
+
 Works with **Claude Code**, **Codex**, **OpenCode**, **Antigravity**, **Gradle** and **Android Studio**, and with anything that can run a command.
 
 | What happens                                 | What the lights do                                     |
@@ -31,19 +33,38 @@ You can change all of this, make your own patterns, or ask an agent to make them
 
 ## Install
 
-You need a **Nothing Phone (2a)** with Android 14 or later, a USB cable for the first connection, and a Mac. Linux should work but is untested. On other phones, the app only shows a picture of the lights.
+You need two things: the app on your phone, and the desktop agent on your computer. Use a USB cable for the first connection.
 
 <a name="install-the-phone-app"></a>
-**1. The phone app.** Download `glyphkit-<version>.apk` from the [latest release](https://github.com/Tamrakar182/GlyphKit/releases/latest) and open it on the phone. A copy you built yourself has another signature and must be uninstalled first.
+### 1. The phone app
 
-Or build it from this repository. That takes JDK 21 and the Android SDK. Turn on USB debugging, plug the phone in, and run:
+For the **Nothing Phone (2a)** with Android 14 or later. On other phones, the app only shows a picture of the lights.
+
+[![Download the APK](https://img.shields.io/badge/Download-APK-3DDC84?style=for-the-badge&logo=android&logoColor=white)](https://github.com/Tamrakar182/GlyphKit/releases/latest)
+[![Get it on Obtainium](https://img.shields.io/badge/Obtainium-Get%20updates-d71921?style=for-the-badge&logo=obtainium&logoColor=white)](https://apps.obtainium.imranr.dev/redirect?r=obtainium://add/https://github.com/Tamrakar182/GlyphKit/)
+
+- **APK:** download `glyphkit-<version>.apk` from the [latest release](https://github.com/Tamrakar182/GlyphKit/releases/latest) and open it on the phone.
+- **Obtainium:** installs GlyphKit from GitHub and tells you about updates. Install [Obtainium](https://github.com/ImranR98/Obtainium) first, then tap the button on your phone.
+
+<details>
+<summary>Build it yourself</summary>
+
+That takes JDK 21 and the Android SDK. Turn on USB debugging, plug the phone in, and run:
 
 ```sh
 git clone https://github.com/Tamrakar182/GlyphKit.git && cd GlyphKit
 scripts/install-phone.sh
 ```
 
-**2. The computer,** with [Homebrew](https://brew.sh):
+Your own build has another signature than the released app, so uninstall one before you install the other.
+
+</details>
+
+### 2. The desktop agent
+
+#### macOS
+
+[![Install with Homebrew](https://img.shields.io/badge/Homebrew-glyphkit-FBB040?style=for-the-badge&logo=homebrew&logoColor=white)](https://github.com/Tamrakar182/homebrew-tap)
 
 ```sh
 brew install tamrakar182/tap/glyphkit
@@ -52,8 +73,21 @@ glyphkit setup
 
 `glyphkit setup` starts the desktop agent, pairs the phone, connects the tools it finds and plays a first pattern. It shows every change to a tool's settings, asks first and keeps a copy. Run it again at any time: it only asks about what is left.
 
+#### Linux
+
+[![Download the .tar.gz](https://img.shields.io/badge/Download-.tar.gz-555555?style=for-the-badge&logo=linux&logoColor=white)](https://github.com/Tamrakar182/GlyphKit/releases/latest)
+
+Should work, but is untested. You need Java 21. Download `glyphkit-<version>.tar.gz` from the [latest release](https://github.com/Tamrakar182/GlyphKit/releases/latest), then:
+
+```sh
+tar -xzf glyphkit-<version>.tar.gz
+glyphkit-<version>/bin/glyphkit setup
+```
+
+Keep the folder where it is, because your tools are connected to it, and add its `bin` folder to your `PATH`. This also works on a Mac without Homebrew.
+
 <details>
-<summary>Without Homebrew</summary>
+<summary>Build it yourself</summary>
 
 With JDK 21, in a copy of this repository:
 
@@ -65,13 +99,35 @@ The command is then at `desktop/build/install/glyphkit/bin/glyphkit`. Add that f
 
 </details>
 
-**3. The Mac window,** if you want analytics and the inspector on the computer too. On Apple silicon:
+### 3. The Mac window (optional)
+
+Shows analytics and the inspector on the computer too. For Macs with Apple silicon.
+
+[![Install with Homebrew](https://img.shields.io/badge/Homebrew-glyphkit--app-FBB040?style=for-the-badge&logo=homebrew&logoColor=white)](https://github.com/Tamrakar182/homebrew-tap)
+[![Download the .dmg](https://img.shields.io/badge/Download-.dmg-000000?style=for-the-badge&logo=apple&logoColor=white)](https://github.com/Tamrakar182/GlyphKit/releases/latest)
 
 ```sh
 brew install --cask tamrakar182/tap/glyphkit-app
 ```
 
-Or take the DMG from the [latest release](https://github.com/Tamrakar182/GlyphKit/releases/latest). It needs the desktop agent from step 2. Closing the window leaves GlyphKit in the menu bar, which shows whether the phone is connected. Apple hasn't checked it, so the first time, macOS blocks it: allow it under **System Settings > Privacy & Security > Open Anyway**.
+Or take the `.dmg` from the [latest release](https://github.com/Tamrakar182/GlyphKit/releases/latest). It needs the desktop agent from step 2. Closing the window leaves GlyphKit in the menu bar, which shows whether the phone is connected.
+
+Apple hasn't checked it, so the first time, macOS blocks it: allow it under **System Settings > Privacy & Security > Open Anyway**.
+
+### 4. Connect your tools
+
+`glyphkit setup` offers to connect the tools it finds. To connect one by itself, or disconnect it with `--remove`:
+
+| Tool | Command |
+|---|---|
+| Claude Code | `glyphkit setup claude-code` |
+| Codex | `glyphkit setup codex` |
+| OpenCode | `glyphkit setup opencode` |
+| Antigravity | `glyphkit setup antigravity` |
+| Gradle and Android Studio | `glyphkit setup gradle` |
+| Anything else | `glyphkit event BUILD_SUCCEEDED --seconds 30 --source make` |
+
+[Connecting your tools](docs/INTEGRATIONS.md) has the details.
 
 ## The app
 
@@ -101,18 +157,6 @@ Choose what plays when, set quiet hours and a brightness limit, browse 14 patter
 | `glyphkit start`, `glyphkit quit` | Starts and stops the desktop agent. With Homebrew it starts at login   |
 
 `glyphkit help` lists the rest. If the app connects but the lights stay dark, open **Test the lights** in the app.
-
-**Connect one tool,** or disconnect it with `--remove`:
-
-```sh
-glyphkit setup claude-code     # or: codex, opencode, antigravity, gradle
-```
-
-**Report from a script:**
-
-```sh
-glyphkit event BUILD_SUCCEEDED --seconds 30 --source make
-```
 
 **Get new patterns:** ask a connected agent for "three calm comets for my phone". They appear in the app under **Patterns**, where you try them and keep the ones you like.
 

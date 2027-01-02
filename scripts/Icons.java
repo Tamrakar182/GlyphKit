@@ -1,7 +1,11 @@
 import java.awt.*;
 import java.awt.geom.*;
 import java.awt.image.BufferedImage;
+import java.io.ByteArrayOutputStream;
+import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
 import java.nio.file.*;
+import java.util.Arrays;
 import java.util.Comparator;
 
 import javax.imageio.ImageIO;
@@ -42,6 +46,26 @@ public class Icons {
         return image;
     }
 
+    static byte[] png(int size) throws Exception {
+        var bytes = new ByteArrayOutputStream();
+        ImageIO.write(tile(size), "png", bytes);
+        return bytes.toByteArray();
+    }
+
+    static void ico(Path file, int... sizes) throws Exception {
+        var images = new byte[sizes.length][];
+        for (int i = 0; i < sizes.length; i++) images[i] = png(sizes[i]);
+        int offset = 6 + 16 * sizes.length;
+        var out = ByteBuffer.allocate(offset + Arrays.stream(images).mapToInt(it -> it.length).sum()).order(ByteOrder.LITTLE_ENDIAN);
+        out.putShort((short) 0).putShort((short) 1).putShort((short) sizes.length);
+        for (int i = 0; i < sizes.length; i++) {
+            out.put((byte) sizes[i]).put((byte) sizes[i]).put((byte) 0).put((byte) 0).putShort((short) 1).putShort((short) 32).putInt(images[i].length).putInt(offset);
+            offset += images[i].length;
+        }
+        for (var image : images) out.put(image);
+        Files.write(file, out.array());
+    }
+
     public static void main(String[] args) throws Exception {
         var set = Files.createTempDirectory("glyphkit").resolve("glyphkit.iconset");
         Files.createDirectory(set);
@@ -54,6 +78,7 @@ public class Icons {
         try (var files = Files.walk(set.getParent())) {
             for (var file : files.sorted(Comparator.reverseOrder()).toList()) Files.delete(file);
         }
+        ico(Path.of("desktopApp/icons/glyphkit.ico"), 16, 24, 32, 48, 64, 256);
         ImageIO.write(tile(512), "png", Path.of("desktopApp/src/main/composeResources/drawable/icon.png").toFile());
         ImageIO.write(tile(256), "png", Path.of("docs/images/icon.png").toFile());
     }

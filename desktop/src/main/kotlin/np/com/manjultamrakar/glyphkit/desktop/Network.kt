@@ -19,6 +19,8 @@ import java.io.File
 import java.net.Inet4Address
 import java.net.InetAddress
 import java.net.NetworkInterface
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
 import java.security.KeyStore
 import java.security.MessageDigest
 import java.util.concurrent.TimeUnit
@@ -94,7 +96,7 @@ class NetworkListener(
 
         fun ownAddresses(): List<NetworkHost> {
             val found = NetworkInterface.getNetworkInterfaces().asSequence()
-                .filter { runCatching { it.isUp && !it.isLoopback }.getOrDefault(false) && !VIRTUAL.containsMatchIn(it.name) }
+                .filter { runCatching { it.isUp && !it.isLoopback }.getOrDefault(false) && !VIRTUAL.containsMatchIn(it.name) && !VIRTUAL_ADAPTER.containsMatchIn(it.displayName.orEmpty()) }
                 .flatMap { net -> net.inetAddresses.asSequence().mapNotNull { address -> pathOf(address)?.takeIf { it == NetworkPath.TAILSCALE || !net.isPointToPoint }?.let { NetworkHost(address.hostAddress, it) } } }
                 .sortedBy { it.path }.toList()
             val name = localName?.takeIf { found.any { it.path == NetworkPath.WIFI } }?.let { NetworkHost(it, NetworkPath.WIFI) }
@@ -102,6 +104,7 @@ class NetworkListener(
         }
 
         private val VIRTUAL = Regex("^(bridge|docker|br-|veth|vmnet|vboxnet|virbr)")
+        private val VIRTUAL_ADAPTER = Regex("Hyper-V|VirtualBox|VMware|vEthernet")
 
         private val localName: String? by lazy {
             if (!System.getProperty("os.name").startsWith("Mac")) return@lazy null
@@ -123,7 +126,7 @@ private class Identity(val keys: KeyStore, val fingerprint: String) {
             val keys = read(file, password) ?: create(home.token).also { made ->
                 val fresh = File(home.directory, "network.p12.new")
                 fresh.outputStream().use { made.store(it, password) }
-                check(fresh.renameTo(file)) { "The certificate can't be saved" }
+                Files.move(fresh.toPath(), file.toPath(), StandardCopyOption.REPLACE_EXISTING)
             }
             return Identity(keys, MessageDigest.getInstance("SHA-256").digest(keys.getCertificate(ALIAS).encoded).joinToString("") { "%02x".format(it) })
         }

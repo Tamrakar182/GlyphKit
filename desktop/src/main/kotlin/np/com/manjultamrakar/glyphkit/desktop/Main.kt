@@ -137,19 +137,25 @@ private class Cli(private val home: Home, private val port: Int) {
 
     private fun running(): DaemonStatus? = try { status0() } catch (_: NotRunning) { null }
 
-    private val homebrew = System.getenv("GLYPHKIT_INSTALL") != null && System.getenv("GLYPHKIT_HOME") == null && System.getenv("GLYPHKIT_PORT") == null
+    private val usual = System.getenv("GLYPHKIT_HOME") == null && System.getenv("GLYPHKIT_PORT") == null
+    private val homebrew = System.getenv("GLYPHKIT_INSTALL") != null && usual
 
     private fun start() {
         running()?.let { return println("The desktop agent is already running, since ${time(it.startedAt)}.") }
         val log = File(home.directory, "daemon.log")
+        var atLogin = homebrew
         if (homebrew) {
             Setup.output(listOf("brew", "services", "restart", "glyphkit")) ?: throw Stop("Homebrew couldn't start it. Run brew services restart glyphkit to see why, or glyphkit daemon to run it in this window.")
+        } else if (Windows.here) {
+            val agent = Windows.agent(Setup.installedAt)
+            if (usual && agent.size == 1) atLogin = Setup.output(Windows.startAtLogin(agent.single())) != null
+            ProcessBuilder(agent).redirectInput(File("NUL")).redirectOutput(log).redirectErrorStream(true).start()
         } else {
             ProcessBuilder("sh", "-c", "trap '' INT HUP; exec \"\$0\" daemon", "${Setup.installedAt}/bin/glyphkit").redirectInput(File("/dev/null")).redirectOutput(log).redirectErrorStream(true).start()
         }
         repeat(75) {
             Thread.sleep(200)
-            if (running() != null) return println("The desktop agent is running${if (homebrew) ", and starts by itself when you log in" else ""}. Stop it with glyphkit quit.")
+            if (running() != null) return println("The desktop agent is running${if (atLogin) ", and starts by itself when you log in" else ""}. Stop it with glyphkit quit.")
         }
         throw Stop("The desktop agent didn't start. Run glyphkit daemon to see why.")
     }
@@ -165,7 +171,7 @@ private class Cli(private val home: Home, private val port: Int) {
         val console = System.console() ?: return@lazy false
         runCatching { console.javaClass.getMethod("isTerminal").apply { isAccessible = true }.invoke(console) as Boolean }.getOrDefault(true)
     }
-    private fun bold(text: String) = if (terminal && System.getenv("NO_COLOR") == null) "\u001b[1m$text\u001b[0m" else text
+    private fun bold(text: String) = if (terminal && System.getenv("NO_COLOR") == null && (!Windows.here || System.getenv("WT_SESSION") != null)) "\u001b[1m$text\u001b[0m" else text
 
     private fun agree(question: String): Boolean {
         print("$question [Y/n] ")
@@ -220,7 +226,7 @@ private class Cli(private val home: Home, private val port: Int) {
         println("\n${bold("2. Your phone")}")
         if (status0().phone != null) println("It's connected.")
         else if (status0().pairedPhones > 0) println("It's paired, but not connected now. Open GlyphKit on it.")
-        else if (!Adb.available) println("The first connection goes through USB and needs adb${if (homebrew) ": brew install --cask android-platform-tools" else ""}. Install it, then run glyphkit setup again.")
+        else if (!Adb.available) println("The first connection goes through USB and needs adb${if (homebrew) ": brew install --cask android-platform-tools" else if (Windows.here) ": winget install Google.PlatformTools" else ""}. Install it, then run glyphkit setup again.")
         else {
             while (Adb.phones().isEmpty()) if (!agree("Turn on USB debugging, plug the phone in and accept the question on its screen. Ready?")) break
             when {

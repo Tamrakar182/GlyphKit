@@ -7,6 +7,8 @@ import java.util.concurrent.TimeUnit
 import kotlin.test.*
 import kotlinx.coroutines.*
 import kotlinx.serialization.json.*
+import org.junit.jupiter.api.condition.DisabledOnOs
+import org.junit.jupiter.api.condition.OS
 import np.com.manjultamrakar.glyphkit.desktop.integrations.*
 import np.com.manjultamrakar.glyphkit.engine.insights.SessionState
 import np.com.manjultamrakar.glyphkit.observability.api.*
@@ -64,6 +66,7 @@ class IntegrationsTest {
         assertEquals("Garden app", projects.name(ProjectBody(inner.path, "Garden app")).name); assertEquals("Garden app", Projects(Home(rig.directory)).alias(root.path)); root.deleteRecursively()
     }
 
+    @DisabledOnOs(OS.WINDOWS)
     @Test fun `the hook script plays the lights, ends them and never says a word`() = runBlocking<Unit> {
         rig.connect()
         fun run(event: String, port: Int = rig.port, home: String = rig.directory.path) {
@@ -95,6 +98,7 @@ class IntegrationsTest {
         send("PreInvocation", 60, ""","invocationNum":0"""); assertEquals("error", send("Stop", 61, ""","terminationReason":"ERROR"""")?.properties?.get("reason"))
     }
 
+    @DisabledOnOs(OS.WINDOWS)
     @Test fun `Antigravity gets the empty answer it waits for at once`() {
         val process = ProcessBuilder("sh", "src/dist/bin/glyphkit-hook", "antigravity").redirectErrorStream(true).apply { environment() += mapOf("GLYPHKIT_HOME" to rig.directory.path, "GLYPHKIT_PORT" to "${rig.port}") }.start()
         process.outputStream.use { it.write("""{"hookEventName":"PreInvocation","conversationId":"c-9","rootConversationId":"c-9"}""".toByteArray()) }

@@ -16,6 +16,7 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
+import np.com.manjultamrakar.glyphkit.desktop.Windows
 
 enum class Tool(val id: String, val label: String, val command: String?) {
     CLAUDE_CODE("claude-code", "Claude Code", "claude"),
@@ -34,9 +35,9 @@ sealed interface Step {
     class ByHand(override val what: String, val text: String) : Step
 }
 
-class Setup(private val home: File, private val user: File, private val environment: Map<String, String>, private val ask: (List<String>) -> String? = ::output) {
-    private val glyphkit = "$home/bin/glyphkit"
-    private val hook = "$home/bin/glyphkit-hook"
+class Setup(private val home: File, private val user: File, private val environment: Map<String, String>, private val windows: Boolean = Windows.here, private val ask: (List<String>) -> String? = ::output) {
+    private val glyphkit = if (windows) File(home, "bin/glyphkit.exe").path else "$home/bin/glyphkit"
+    private val hook = if (windows) "$home/bin/glyphkit-hook.exe".replace('\\', '/') else "$home/bin/glyphkit-hook"
     private val claude = folder("CLAUDE_CONFIG_DIR", ".claude")
     private val codex = folder("CODEX_HOME", ".codex")
     private val gemini = File(user, ".gemini/config")
@@ -53,7 +54,11 @@ class Setup(private val home: File, private val user: File, private val environm
         Tool.GRADLE -> gradle.isDirectory
     } || onPath(tool)
 
-    private fun onPath(tool: Tool) = tool.command != null && environment["PATH"].orEmpty().split(File.pathSeparator).any { File(it, tool.command).canExecute() }
+    private fun onPath(tool: Tool): Boolean {
+        val command = tool.command ?: return false
+        val path = environment["PATH"].orEmpty()
+        return if (windows) Windows.find(command, path) != null else path.split(File.pathSeparator).any { File(it, command).canExecute() }
+    }
 
     fun connect(tool: Tool): List<Step> = when (tool) {
         Tool.CLAUDE_CODE -> hooks(File(claude, "settings.json"), tool, EVENTS + CLAUDE_EVENTS) + server(tool)
@@ -175,7 +180,10 @@ class Setup(private val home: File, private val user: File, private val environm
 
     private fun hook(tool: Tool, event: String) = buildJsonObject {
         put("type", "command")
-        put("command", "\"$hook\" ${tool.id}")
+        if (windows && tool == Tool.CLAUDE_CODE) {
+            put("command", hook)
+            putJsonArray("args") { add(tool.id) }
+        } else put("command", "\"$hook\" ${tool.id}")
         if (event !in setOf("Stop", "StopFailure", "SessionEnd", "Interrupt")) put("async", true)
         put("timeout", 5)
     }
@@ -221,7 +229,7 @@ class Setup(private val home: File, private val user: File, private val environm
 
     private fun initScript() = """
         |initscript {
-        |    dependencies { classpath files("$home/integrations/glyphkit-gradle.jar") }
+        |    dependencies { classpath files("${"$home/integrations/glyphkit-gradle.jar".replace('\\', '/')}") }
         |}
         |beforeSettings { it.pluginManager.apply(np.com.manjultamrakar.glyphkit.gradle.GlyphKitPlugin) }
         |
@@ -237,7 +245,7 @@ class Setup(private val home: File, private val user: File, private val environm
         val installedAt: File = System.getenv("GLYPHKIT_INSTALL")?.ifEmpty { null }?.let(::File)
             ?: File(Setup::class.java.protectionDomain.codeSource.location.toURI()).parentFile.parentFile
 
-        fun here() = Setup(installedAt, File(System.getProperty("user.home")), System.getenv())
+        fun here() = Setup(installedAt, File(System.getProperty("user.home")), if (Windows.here) System.getenv().toSortedMap(String.CASE_INSENSITIVE_ORDER) else System.getenv())
 
         fun shown(command: List<String>) = command.joinToString(" ") { if (it.matches(Regex("[\\w./:=@-]+"))) it else "'$it'" }
 
@@ -246,7 +254,8 @@ class Setup(private val home: File, private val user: File, private val environm
         private fun JsonObject.at(vararg path: String): String? = (path.fold(this as JsonElement?) { now, key -> (now as? JsonObject)?.get(key) } as? JsonPrimitive)?.contentOrNull
 
         fun output(command: List<String>): String? = runCatching {
-            val process = ProcessBuilder(command).redirectInput(ProcessBuilder.Redirect.from(File(if (File.separatorChar == '\\') "NUL" else "/dev/null"))).redirectError(ProcessBuilder.Redirect.DISCARD).start()
+            val program = if (Windows.here) Windows.find(command.first(), System.getenv("PATH").orEmpty())?.path else null
+            val process = ProcessBuilder(listOf(program ?: command.first()) + command.drop(1)).redirectInput(ProcessBuilder.Redirect.from(File(if (Windows.here) "NUL" else "/dev/null"))).redirectError(ProcessBuilder.Redirect.DISCARD).start()
             val watch = Thread { if (!process.waitFor(30, TimeUnit.SECONDS)) process.destroyForcibly() }.apply { isDaemon = true; start() }
             val text = process.inputStream.bufferedReader().readText()
             watch.join()

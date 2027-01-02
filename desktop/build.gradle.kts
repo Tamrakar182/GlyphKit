@@ -1,3 +1,5 @@
+import java.util.jar.JarOutputStream
+
 plugins {
     alias(libs.plugins.kotlin.jvm)
     alias(libs.plugins.kotlin.serialization)
@@ -61,4 +63,59 @@ tasks.test {
 tasks.distTar {
     compression = Compression.GZIP
     archiveExtension = "tar.gz"
+}
+
+val windowsFolder = layout.buildDirectory.dir("windows")
+val windowsLaunchers = tasks.register<Exec>("windowsLaunchers") {
+    val into = windowsFolder.map { it.dir("launchers") }
+    val scratch = windowsFolder.map { it.dir("launcher-input") }
+    val agent = windowsFolder.map { it.file("agent.properties") }
+    val icon = rootProject.layout.projectDirectory.file("desktopApp/icons/glyphkit.ico")
+    val jdk = File(System.getProperty("java.home"))
+    inputs.file(icon)
+    inputs.property("version", version.toString())
+    outputs.dir(into)
+    doFirst {
+        into.get().asFile.deleteRecursively()
+        scratch.get().asFile.mkdirs()
+        scratch.get().file("empty.jar").asFile.outputStream().use { JarOutputStream(it).close() }
+        agent.get().asFile.writeText("win-console=false\n")
+    }
+    commandLine(
+        File(jdk, "bin/jpackage"), "--type", "app-image", "--name", "glyphkit", "--dest", into.get().asFile, "--input", scratch.get().asFile,
+        "--main-jar", "empty.jar", "--main-class", application.mainClass.get(), "--add-modules", "java.base", "--win-console", "--add-launcher", "glyphkit-agent=${agent.get().asFile}",
+        "--icon", icon.asFile, "--app-version", version.toString(), "--vendor", "Manjul Tamrakar", "--description", "GlyphKit",
+    )
+}
+
+val windowsHook = tasks.register<Exec>("windowsHook") {
+    val source = layout.projectDirectory.file("src/windows/GlyphKitHook.cs")
+    val program = windowsFolder.map { it.file("hook/glyphkit-hook.exe") }
+    inputs.file(source)
+    outputs.file(program)
+    commandLine("${System.getenv("WINDIR")}/Microsoft.NET/Framework64/v4.0.30319/csc.exe", "/nologo", "/optimize", "/target:winexe", "/out:${program.get().asFile}", source.asFile)
+}
+
+val windowsSettings = tasks.register("windowsSettings") {
+    val libraries = tasks.jar.get().outputs.files + configurations.runtimeClasspath.get()
+    val into = windowsFolder.map { it.dir("settings") }
+    val main = application.mainClass.get()
+    val options = application.applicationDefaultJvmArgs.toList()
+    inputs.files(libraries)
+    outputs.dir(into)
+    doLast {
+        val common = listOf("[Application]", "app.runtime=\$ROOTDIR\\..\\..\\..\\..\\runtime", "app.mainclass=$main", "win.norestart=true") +
+            libraries.map { "app.classpath=\$ROOTDIR\\..\\lib\\${it.name}" } + listOf("", "[JavaOptions]") + options.map { "java-options=$it" }
+        fun write(name: String, lines: List<String>) = into.get().file("$name.cfg").asFile.writeText(lines.joinToString("\r\n", postfix = "\r\n"))
+        write("glyphkit", common)
+        write("glyphkit-agent", common + listOf("", "[ArgOptions]", "arguments=daemon"))
+    }
+}
+
+tasks.register<Sync>("windowsAgent") {
+    into(windowsFolder.map { it.dir("resources/windows/agent") })
+    from(tasks.installDist) { exclude("bin") }
+    from(windowsLaunchers) { include("glyphkit/*.exe"); eachFile { path = "bin/$name" }; includeEmptyDirs = false }
+    from(windowsHook) { into("bin") }
+    from(windowsSettings) { into("bin/app") }
 }

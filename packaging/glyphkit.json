@@ -1,0 +1,17 @@
+{
+    "version": "@VERSION@",
+    "description": "Shows what your development tools are doing on a Nothing Phone's lights",
+    "homepage": "https://github.com/Tamrakar182/GlyphKit",
+    "license": "MIT",
+    "architecture": {
+        "64bit": {
+            "url": "https://github.com/Tamrakar182/GlyphKit/releases/download/v@VERSION@/glyphkit-@VERSION@-windows-x64.zip",
+            "hash": "@SHA256@"
+        }
+    },
+    "extract_dir": "GlyphKit",
+    "pre_uninstall": "& \"$dir\\app\\resources\\agent\\bin\\glyphkit.exe\" quit",
+    "env_add_path": "app\\resources\\agent\\bin",
+    "shortcuts": [["GlyphKit.exe", "GlyphKit"]],
+    "notes": "Set everything up, step by step: glyphkit setup"
+}

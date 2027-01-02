@@ -69,7 +69,9 @@ import np.com.manjultamrakar.glyphkit.window.resources.ic_glyph
 import np.com.manjultamrakar.glyphkit.window.resources.icon
 import org.jetbrains.compose.resources.painterResource
 
-class Agent(private val home: File = File(System.getenv("GLYPHKIT_HOME") ?: "${System.getProperty("user.home")}/.glyphkit"), private val port: Int = System.getenv("GLYPHKIT_PORT")?.toIntOrNull() ?: DEFAULT_PORT) : InsightSource {
+private val usualHome = File(System.getenv("GLYPHKIT_HOME") ?: "${System.getProperty("user.home")}/.glyphkit")
+
+class Agent(private val home: File = usualHome, private val port: Int = System.getenv("GLYPHKIT_PORT")?.toIntOrNull() ?: DEFAULT_PORT) : InsightSource {
     private val http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(2)).build()
 
     private suspend fun call(path: String, body: String? = null): String? = withContext(Dispatchers.IO) {
@@ -129,6 +131,11 @@ fun main() {
         System.setProperty("apple.awt.application.appearance", "NSAppearanceNameDarkAqua")
         System.setProperty("apple.awt.enableTemplateImages", "true")
     }
+    val windows = System.getProperty("os.name").startsWith("Windows")
+    val firstTime = !usualHome.exists()
+    val only = if (windows) OnlyWindow(usualHome) else null
+    if (only?.first == false) return
+    val windowsAgent = WindowsAgent.here()
     val agent = Agent()
     application {
         var visible by remember { mutableStateOf(true) }
@@ -138,13 +145,19 @@ fun main() {
             val desktop = if (Desktop.isDesktopSupported()) Desktop.getDesktop() else return@LaunchedEffect
             if (desktop.isSupported(Desktop.Action.APP_EVENT_REOPENED)) desktop.addAppEventListener(AppReopenedListener { show() })
         }
+        if (windowsAgent != null) LaunchedEffect(Unit) {
+            withContext(Dispatchers.IO) { windowsAgent.start() }
+            if (firstTime) windowsAgent.openSetup()
+        }
+        if (only != null) LaunchedEffect(Unit) { while (true) { if (withContext(Dispatchers.IO) { only.wanted() }) show(); delay(300) } }
         if (isTraySupported) {
             var state by remember { mutableStateOf("Looking for the desktop agent") }
             LaunchedEffect(Unit) { while (true) { state = agent.state(); delay(5_000) } }
-            Tray(painterResource(Res.drawable.ic_glyph), tooltip = "GlyphKit", onAction = ::show) {
+            Tray(painterResource(if (windows) Res.drawable.icon else Res.drawable.ic_glyph), tooltip = "GlyphKit", onAction = ::show) {
                 Item(state, enabled = false) {}
                 Separator()
                 Item("Open GlyphKit", onClick = ::show)
+                if (windowsAgent != null) Item("Set up in a terminal", onClick = windowsAgent::openSetup)
                 Separator()
                 Item("Quit GlyphKit", onClick = ::exitApplication)
             }
